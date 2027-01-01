@@ -81,7 +81,7 @@ function pobjeda(soba) {
   s.ucesnici.filter((id) => (s.uloge[id] === 'djavo') === (s.pobjednik === 'djavo')).forEach((id) => soba.boduj(id, 100));
   korak(soba, 'pobjeda', 15, `pobjeda-${s.pobjednik}`, drzi(s, 'djavo'));
 }
-const SKIDANJE_MS = 4000; // tek gotovo ime telefoni još skidaju, pa bi počelo od pola
+const SKIDANJE_MS = 4000; // tek gotovo ime veliki ekran još skida, pa bi počelo od pola
 /** Novi korak uz repliku. Traje bar koliko i njen snimak. Ako je ko umro i pripovjedač zna njegovo ime, kaže ga umjesto opšte replike. */
 function korak(soba, ime, sekundi, replika, ko) {
   const s = soba.stanje, p = ko && soba.igrac(ko), saImenom = p && !(Date.now() - p.snimciOd < SKIDANJE_MS) && p.snimci?.[replika], snimci = saImenom ? [saImenom] : s.glas[replika];
@@ -274,8 +274,8 @@ export default {
     const s = soba.stanje, spava = NOC.includes(soba.korak) && (!igrac || budan(soba) !== igrac.id);
     return {
       ...(spava && { korak: 'noc', preostalo: null, trajanje: null }),
-      snimci: [...(['garderoba', 'uloga'].includes(soba.korak) ? Object.values(s.glas).flat() : []), ...s.ucesnici.flatMap((x) => Object.values(soba.igrac(x).snimci ?? {}))].map((x) => x.put), // svačije ime svima, da se iz skidanja ne vidi ko je na redu
-      ...(s.govori && { glas: { ...s.govori, od: soba.trajanje - soba.preostalo() } }),
+      ...(!igrac && { snimci: [...(['garderoba', 'uloga'].includes(soba.korak) ? Object.values(s.glas).flat() : []), ...s.ucesnici.flatMap((x) => Object.values(soba.igrac(x).snimci ?? {}))].map((x) => x.put) }), // sva imena odjednom, da se iz skidanja ne vidi ko je na redu; zvuk pušta samo veliki ekran
+      ...(!igrac && s.govori && { glas: { ...s.govori, od: soba.trajanje - soba.preostalo() } }),
     };
   },
   naKraju: (soba, id) => ULOGE[soba.stanje.uloge[id]].ime,

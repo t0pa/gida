@@ -1,4 +1,4 @@
-// Pripovjedač: pušta snimke koje server najavi, na svim telefonima u istom trenutku.
+// Pripovjedač: pušta snimke koje server najavi, samo na velikom ekranu, da se zvuk sa više uređaja ne preklapa.
 // Snimak se prvo cijeli skine, jer Safari ne pušta zvuk sa servera koji ne šalje dijelove datoteke.
 const zvuk = new Audio(), skinuti = new Map();
 let zadnji = null, otkljucan = false;
@@ -20,6 +20,7 @@ const skini = (put) => {
   return skinuti.get(put);
 };
 
+export const utisaj = (da) => { zvuk.muted = da; };
 /** Pozovi na svaki dodir. */
 export function otkljucaj() {
   if (otkljucan) return;

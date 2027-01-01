@@ -156,3 +156,5 @@ body[data-prikaz=galerija] .natpis { font-size: 2.6rem; } body[data-prikaz=galer
 body[data-mod=fajront] :is(.milje, footer) { display: none; }
 body[data-mod=fajront] #kontrole { z-index: 3; }
 body[data-mod=fajront] .podnatpis { bottom: 6.5rem; }
+/* Zvuk čeka prvi klik, pa se dugme mora vidjeti. */
+nav button.upali { background: var(--senf); color: var(--tinta); }

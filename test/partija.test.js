@@ -144,3 +144,16 @@ test('nepromijenjen prikaz se ne šalje ponovo, a nova veza dobija sve', async (
   drugi.send(JSON.stringify({ tip: 'ekran' }));
   assert.deepEqual((await prvo).prikaz, { vrsta: 'lobi' });
 });
+test('zvuk ide samo na jedan veliki ekran, a telefoni ga ne dobiju', async (t) => {
+  const srv = await pokreniServer({ port: 0 });
+  t.after(() => srv.zatvori());
+  const prati = async (poruka) => { const w = await otvori(srv.port), o = { w }; w.on('message', (m) => { const st = JSON.parse(m); if (st.tip === 'stanje') o.st = st; }); w.send(JSON.stringify(poruka)); while (!o.st) await new Promise((r) => setTimeout(r, 5)); return o; };
+  const dok = async (uslov) => { for (let i = 0; !uslov(); i++) { assert.ok(i < 400, 'predugo traje'); await new Promise((r) => setTimeout(r, 5)); } };
+  const prvi = await prati({ tip: 'ekran' });
+  assert.equal(prvi.st.zvuk, true);
+  const drugi = await prati({ tip: 'ekran' }), telefon = await prati({ tip: 'udji', kod: srv.soba.kod, ime: 'Ana', rod: 'z' });
+  await dok(() => prvi.st.zvuk === false && drugi.st.zvuk === true);
+  assert.ok(!telefon.st.zvuk);
+  drugi.w.close(); // zatvoren ekran vrati zvuk onom koji je ostao
+  await dok(() => prvi.st.zvuk === true);
+});

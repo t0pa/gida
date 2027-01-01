@@ -29,11 +29,11 @@ Elements are made with `public/zajednicko/dom.js#h`: `h('div.klasa', { onclick }
 
 ## Sound
 
-The TV has effects, which `public/zajednicko/zvuk.js` synthesises. The phones play recordings of a narrator with `public/zajednicko/glas.js`, from the fields `glas` and `snimci` of the message, and only "Fajront" has them. The deaths in "Fajront" have no sound. A browser stays silent until somebody clicks or presses a key on that page. A step that reveals something plays its own sound when its name is in the list in `public/ekran/ekran.js`, at the end of the file.
+All sound comes from one place: the newest big screen open on the computer that runs the server. `server/index.js` marks it with `zvuk`, so phones and other screens never overlap it. Effects are synthesised by `public/zajednicko/zvuk.js`. Recordings of a narrator are played by `public/zajednicko/glas.js`, from the fields `glas` and `snimci` of the message, and only "Fajront" has them. A step with a recording plays no effect. The deaths in "Fajront" have no sound. A browser stays silent until somebody clicks or presses a key on that page. A step that reveals something plays its own sound when its name is in the list in `public/ekran/ekran.js`, at the end of the file.
 
 ## Gotchas
 
 - The security header blocks inline styles, inline scripts and anything from another address. Set a style from code on the element, `e.style`.
 - The page is served over plain HTTP. Browser features that need HTTPS do not work on the phones.
-- That includes the one that keeps the screen on, so `public/zajednicko/budan.js` plays a silent black video from the first touch. A phone that locks at night would miss the narrator.
+- That includes the one that keeps the screen on, so `public/zajednicko/budan.js` plays a silent black video from the first touch. A phone that locks at night would miss its turn.
 - The host has the same controls on the TV and in the menu on the phone. A new control goes on both.

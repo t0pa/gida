@@ -5,13 +5,17 @@ import { MODOVI, PAKETI, BESKRAJNE } from '/zajednicko/modovi.js';
 import { odigraj, figura } from '/zajednicko/crtez.js';
 import { fajront } from '/fajront/prikazi.js';
 import * as zvuk from '/zajednicko/zvuk.js';
+import * as glas from '/zajednicko/glas.js';
 
 const $ = (id) => document.getElementById(id);
-let s = null, kljuc = '', stariKorak = '', brojIgraca = 0, tiho = false, dubina = 0;
-const casovnik = sat((n) => { if (s?.faza === 'igra' && !['uputstvo', 'smrt', 'otkrice'].includes(s.korak) && n <= 5 && n > 0) zvuk.pusti('otkucaj'); });
+let s = null, kljuc = '', stariKorak = '', brojIgraca = 0, tiho = false, kliknuto = false, dubina = 0;
+const casovnik = sat((n) => { if (s?.faza === 'igra' && !['uputstvo', 'smrt', 'otkrice'].includes(s.korak) && n <= 5 && n > 0) zvucni('otkucaj'); });
 const upravljaj = (radnja, o = {}) => ws.posalji({ tip: 'upravljaj', radnja, ...o });
-addEventListener('pointerdown', zvuk.probudi);
-addEventListener('keydown', zvuk.probudi);
+const zvucni = (ime) => { if (s?.zvuk) zvuk.pusti(ime); };
+// Preglednik ne pušta zvuk dok neko ne klikne na stranicu, pa do tada dugme nudi „Uključi zvuk“.
+for (const x of ['pointerdown', 'pointerup', 'keydown']) addEventListener(x, () => { zvuk.probudi(); glas.otkljucaj(); });
+addEventListener('click', () => { if (!kliknuto) { kliknuto = true; if (s) nacrtaj(); } });
+function prebaciZvuk() { if (!kliknuto) return; tiho = !tiho; zvuk.utisaj(tiho); glas.utisaj(tiho); nacrtaj(); }
 
 function javi(tekst) { $('poruka').textContent = tekst; $('poruka').hidden = false; clearTimeout(javi.t); javi.t = setTimeout(() => { $('poruka').hidden = true; }, 3500); }
 function pitaj(tekst, da, radnja) {
@@ -118,7 +122,7 @@ function nacrtaj() {
     s.faza === 'kraj' && h('button', { onclick: () => upravljaj('lobi') }, 'Izaberi novu igru'),
     s.modelGlasa !== null && (lobi || s.mod === 'fajront') && h('button', { onclick: () => upravljaj('modelGlasa', { ukljucen: !s.modelGlasa }) }, s.modelGlasa ? 'Isključi model glasa' : 'Uključi model glasa'),
     lobi && s.viseAdresa && h('button', { onclick: () => upravljaj('adresa') }, 'Kod ne radi? Druga adresa'),
-  ] : []).filter(Boolean), h('button', { onclick: () => { tiho = !zvuk.prebaci(); nacrtaj(); } }, tiho ? 'Uključi zvuk' : 'Isključi zvuk'));
+  ] : []).filter(Boolean), ...(s.zvuk ? [h(`button${kliknuto ? '' : '.upali'}`, { onclick: prebaciZvuk }, tiho || !kliknuto ? 'Uključi zvuk' : 'Isključi zvuk')] : []));
 }
 
 const ws = veza({
@@ -129,11 +133,12 @@ const ws = veza({
     if (m.tip !== 'stanje') return;
     s = m;
     casovnik.postavi(m.preostalo, m.pauza);
-    if (m.igraci.length > brojIgraca) zvuk.pusti('ulaz');
+    if (m.igraci.length > brojIgraca) zvucni('ulaz');
     brojIgraca = m.igraci.length;
     const korak = `${m.faza}/${m.korak}`;
-    if (korak !== stariKorak) zvuk.pusti(m.faza === 'kraj' ? 'kraj' : ['rezultat', 'otkrivanje', 'ishod', 'odbrana', 'izlozba', 'jutro', 'otkrice', 'pobjeda'].includes(m.korak) ? 'otkrivanje' : 'faza');
+    if (korak !== stariKorak && !m.glas) zvucni(m.faza === 'kraj' ? 'kraj' : ['rezultat', 'otkrivanje', 'ishod', 'odbrana', 'izlozba', 'jutro', 'otkrice', 'pobjeda'].includes(m.korak) ? 'otkrivanje' : 'faza');
     stariKorak = korak;
+    glas.pripovijedaj(m.zvuk ? m : { faza: '' }, javi);
     nacrtaj();
   },
 });

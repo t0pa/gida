@@ -5,10 +5,9 @@ import { MODOVI, PAKETI, BESKRAJNE } from '/zajednicko/modovi.js';
 import { BOJE_OLOVKE, GUMICA, NAJVISE_POTEZA, NAJVISE_KANTI, pripremi, potez, figura, uzmiRub, pokaziRub } from '/zajednicko/crtez.js';
 import { fajront } from '/fajront/prikazi.js';
 import { garderoba } from '/fajront/garderoba.js';
-import { otkljucaj, pripovijedaj } from '/zajednicko/glas.js';
 import { budan } from '/zajednicko/budan.js';
 
-for (const x of ['pointerup', 'touchend', 'click', 'keydown']) addEventListener(x, () => { otkljucaj(); budan(); }, true); // zvuk smije tek poslije dodira
+for (const x of ['pointerup', 'touchend', 'click', 'keydown']) addEventListener(x, budan, true); // snimak smije krenuti tek poslije dodira
 const $ = (id) => document.getElementById(id);
 const pamti = { uzmi: (k) => { try { return localStorage.getItem(`gida-${k}`); } catch { return null; } }, stavi: (k, v) => { try { v ? localStorage.setItem(`gida-${k}`, v) : localStorage.removeItem(`gida-${k}`); } catch { /* privatni prozor */ } } };
 let ormar = null, s = null, kljuc = '', token = pamti.uzmi('token'), naKrajuVremena = null;

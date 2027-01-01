@@ -540,16 +540,19 @@ test('fajront: mrtvu ulogu pripovjedač i dalje zove, osim kad se uloge mrtvih o
     assert.equal(s.korak, 'prizor'); // i prazan prizor traje, da se ne čuje razlika
   }
 });
-test('fajront: snimak ide svima, a korak čeka da se izgovori', (t) => {
+test('fajront: snimak ide samo na veliki ekran, a korak čeka da se izgovori', (t) => {
   const { s, ig } = fajront(t, 5);
   s.stanje.glas = { noc: [{ put: '/fajront/glas/noc.mp3', traje: 6 }] };
-  assert.deepEqual(s.zaIgraca(ig[0]).snimci, ['/fajront/glas/noc.mp3']);
+  const tihi = () => ig.forEach((p) => { const v = s.zaIgraca(p); assert.ok(!('snimci' in v) && !('glas' in v)); });
+  assert.deepEqual(s.zaEkran().snimci, ['/fajront/glas/noc.mp3']);
+  tihi();
   s.dalje();
   assert.equal(s.trajanje, 6400);
-  for (const p of ig) assert.equal(s.zaIgraca(p).glas.put, '/fajront/glas/noc.mp3');
+  assert.equal(s.zaEkran().glas.put, '/fajront/glas/noc.mp3');
+  tihi();
   s.dalje();
   assert.equal(s.trajanje, 2000); // bez snimka je kratka pauza
-  assert.equal(s.zaIgraca(ig[0]).glas, undefined);
+  assert.equal(s.zaEkran().glas, undefined);
 });
 test('glas: trajanje mp3 i spisak onih koji fale', () => {
   const okvir = Buffer.alloc(417); okvir.set([0xff, 0xfb, 0x90, 0x00]); // 128 kb/s, 44.1 kHz
@@ -575,10 +578,9 @@ test('garderoba: svako ima svoje odijelo, bira se slobodno, a tuđe i izmišljen
   s.upravljaj({ radnja: 'pocni', mod: 'fajront' });
   assert.deepEqual(s.zaEkran().prikaz.sto.find((x) => x.id === a.id).odijelo, slobodno);
   assert.equal(s.korak, 'garderoba'); // prvo se svi obuku i slikaju, a uloge još niko ne zna
-  const { snimci } = s.zaEkran(); // spisak svih snimaka je svima isti
   for (const p of [null, ...ig]) {
-    const { snimci: njegovi, ...v } = p ? s.zaIgraca(p) : s.zaEkran();
-    assert.deepEqual(njegovi, snimci);
+    const { snimci, ...v } = p ? s.zaIgraca(p) : s.zaEkran();
+    assert.equal(!snimci, !!p);
     assert.ok(!/djavo|doktor|policajac|civil|"uloga/.test(JSON.stringify(v)));
   }
   const jpeg = Buffer.concat([Buffer.from([255, 216, 255]), Buffer.alloc(200, 7), Buffer.from([255, 217])]).toString('base64');
@@ -606,16 +608,15 @@ test('fajront: pripovjedač kaže ime mrtvog, a skidaju se sva imena, da se ne v
   s.upravljaj({ radnja: 'pocni', mod: 'fajront' });
   s.stanje.glas = { 'noc-smrt': [{ put: '/opsta.mp3', traje: 2 }], presuda: [{ put: '/presuda.mp3', traje: 2 }] };
   ig.slice(0, 4).forEach((p, i) => { p.snimci = { presuda: { put: `/ime/${i}.mp3`, traje: 9 } }; }); // petom ime još nije gotovo
-  const skida = s.zaIgraca(ig[4]).snimci;
+  const skida = s.zaEkran().snimci;
   for (let i = 0; i < 4; i++) assert.ok(skida.includes(`/ime/${i}.mp3`));
-  assert.deepEqual(s.zaIgraca(ig[0]).snimci, skida);
   const presudi = (p) => { s.korak = 'glasanje'; s.stanje.glasovi = { [ig.find((x) => x !== p).id]: p.id }; s.dalje(); };
   presudi(ig[1]);
-  assert.equal(s.zaIgraca(ig[0]).glas.put, '/ime/1.mp3');
+  assert.equal(s.zaEkran().glas.put, '/ime/1.mp3');
   assert.ok(s.trajanje >= 9000); // korak čeka da se ime izgovori
   presudi(ig[4]);
-  assert.equal(s.zaIgraca(ig[0]).glas.put, '/presuda.mp3');
-  Object.assign(ig[2], { snimciOd: Date.now() }); // tek je gotovo, telefoni ga još nemaju
+  assert.equal(s.zaEkran().glas.put, '/presuda.mp3');
+  Object.assign(ig[2], { snimciOd: Date.now() }); // tek je gotovo, ekran ga još nema
   presudi(ig[2]);
-  assert.equal(s.zaIgraca(ig[0]).glas.put, '/presuda.mp3');
+  assert.equal(s.zaEkran().glas.put, '/presuda.mp3');
 });

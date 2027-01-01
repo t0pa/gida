@@ -1,7 +1,7 @@
 // Zvuci velikog ekrana. Prave se uživo; snimci pripovjedača su u glas.js.
 let k, ukljucen = true;
 export const probudi = () => { k ??= new AudioContext(); k.resume(); };
-export const prebaci = () => (ukljucen = !ukljucen);
+export const utisaj = (da) => { ukljucen = !da; };
 function ton(f, kad, traje, vrsta = 'triangle', jacina = 0.16) {
   const o = k.createOscillator(), g = k.createGain(), t = k.currentTime + kad;
   o.type = vrsta; o.frequency.value = f;

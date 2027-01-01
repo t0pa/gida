@@ -46,7 +46,7 @@ Paketi pitanja: **Porodični** i **18+**. Pitanja se ne ponavljaju dok ne potro�
 
 ## Pripovjedač u Fajrontu
 
-Radi odmah, bez podešavanja. Njegove replike su snimljene i dolaze uz igru, a imena igrača izgovara robot.
+Radi odmah, bez podešavanja. Zvuk ide samo sa velikog ekrana na računaru koji vodi igru, a telefoni su tihi. Ako se ništa ne čuje, klikni „Uključi zvuk“ na velikom ekranu. Njegove replike su snimljene i dolaze uz igru, a imena igrača izgovara robot.
 
 Ako hoćeš da i imena govori pravim glasom, treba ti model glasa (oko 3 GB). **Nije u gitu**, nego ga staviš u folder igre:
 

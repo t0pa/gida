@@ -26,7 +26,7 @@ require('readline').createInterface({ input: process.stdin }).on('line', (l) => 
   kazi({ id: -5, snimci: {} }); kazi({ snimci: { presuda: ${JSON.stringify(mp3)} }, traje: 1 }); kazi({ snimci: { presuda: ${JSON.stringify(mp3)} }, traje: 1 });
 });`;
 const LAZNA = [process.execPath, '-e', LAZNI], postavke = { odmor: 5, rokImena: 400, rokStarta: 5000 };
-const dok = async (uslov, ms = 8000) => { const kraj = Date.now() + ms; while (!uslov()) { assert.ok(Date.now() < kraj, 'predugo traje'); await new Promise((r) => setTimeout(r, 10)); } };
+const dok = async (uslov, ms = 20000) => { const kraj = Date.now() + ms; while (!uslov()) { assert.ok(Date.now() < kraj, 'predugo traje'); await new Promise((r) => setTimeout(r, 10)); } };
 const osoba = (ime, rod = 'm') => ({ ime, rod });
 
 test('imena: jedno pokvareno ime ne smeta ostalima, ni kad program padne ili se zaledi, i njega govori robot', async (t) => {

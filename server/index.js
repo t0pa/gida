@@ -43,8 +43,10 @@ export async function pokreniServer({ port = 3000, pokusaja = 10, imena = null }
     posalji(ws, o);
   };
   const osvjezi = () => {
+    // Zvuk ide samo sa jednog mjesta: zadnji otvoren veliki ekran na računaru koji vodi igru.
+    const zvucnik = [...veze].filter(([, v]) => v.uloga === 'ekran' && v.lokalna).at(-1)?.[0];
     for (const [ws, v] of veze) {
-      if (v.uloga === 'ekran') posaljiStanje(ws, v, { ...soba.zaEkran(), adresa: adresa(), viseAdresa: adrese.length > 1, kontrola: v.lokalna });
+      if (v.uloga === 'ekran') posaljiStanje(ws, v, { ...soba.zaEkran(), adresa: adresa(), viseAdresa: adrese.length > 1, kontrola: v.lokalna, zvuk: ws === zvucnik });
       else if (v.igrac) {
         if (!soba.igraci.includes(v.igrac)) { v.igrac = null; posalji(ws, { tip: 'izbacen' }); } else posaljiStanje(ws, v, soba.zaIgraca(v.igrac));
       }
@@ -111,7 +113,7 @@ export async function pokreniServer({ port = 3000, pokusaja = 10, imena = null }
       else if (v.igrac) greska = soba.primi(v.igrac, p);
       if (greska) posalji(ws, { tip: 'greska', tekst: greska });
     });
-    ws.on('close', () => { veze.delete(ws); if (v.igrac) soba.prekid(v.igrac); });
+    ws.on('close', () => { veze.delete(ws); if (v.igrac) soba.prekid(v.igrac); else if (v.uloga === 'ekran') osvjezi(); }); // zvuk prelazi na ekran koji je ostao
   });
 
   // Telefon koji se zaključa često ne zatvori vezu, pa je provjeravamo.
