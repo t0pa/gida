@@ -1,3 +1,6 @@
+import { ULOGE } from '../public/fajront/uloge.js';
+import { UDAR } from '../public/fajront/animacije.js';
+import { BOJE, SESIRI, kljucOdijela, sasij } from '../public/fajront/odijela.js';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { Soba, NAJVISE, procitajSliku } from '../server/soba.js';
@@ -9,10 +12,12 @@ import { ocistiPotez, dodajPotez, NAJVISE_KANTI } from '../server/crtez.js';
 import { brojRundi as rundeSela } from '../server/modovi/selo.js';
 import { podjela, spoji, bodujLika } from '../server/modovi/sklepaj.js';
 import { prebroj, vrijemePrice, istaRijec, bodujUljeza } from '../server/modovi/uljez.js';
+import { podijeliUloge, zrtvaNoci, prebroj as prebrojFajront, pobjednik, sjedala, REPLIKE } from '../server/modovi/fajront.js';
 import { dodijeli } from '../server/modovi/kosamja.js';
+import { trajanjeMp3, ucitajGlas } from '../server/glas.js';
 import { kucneAdrese } from '../server/index.js';
 
-const soba = (n) => { const s = new Soba(); const ig = Array.from({ length: n }, (_, i) => s.udji({ kod: s.kod, ime: `Igrač ${i}` }).igrac); return { s, ig }; };
+const soba = (n) => { const s = new Soba(); const ig = Array.from({ length: n }, (_, i) => s.udji({ kod: s.kod, ime: `Igrač ${i}`, rod: 'm' }).igrac); return { s, ig }; };
 const zapocni = (t, n, mod) => { const x = soba(n); t.after(() => clearTimeout(x.s.tajmer)); x.s.upravljaj({ radnja: 'pocni', mod }); return x; };
 
 test('začini: čvarci, bonus i dupla runda', () => {
@@ -54,8 +59,9 @@ test('ulazak: kod, dupli nadimak, puna soba, povratak', () => {
   assert.deepEqual(ig.map((p) => p.izgled).sort((a, b) => a - b), ig.map((_, i) => i));
   assert.ok(ig.every((p) => lik(p.izgled).includes('<svg')));
   assert.match(s.udji({ kod: 'XXXX', ime: 'A' }).greska, /kod/);
-  assert.match(s.udji({ kod: s.kod, ime: 'igrač 1' }).greska, /zauzet/);
-  assert.match(s.udji({ kod: s.kod, ime: 'Novi' }).greska, /puna/);
+  assert.match(s.udji({ kod: s.kod, ime: 'Ana', rod: '__proto__' }).greska, /muško ili žensko/);
+  assert.match(s.udji({ kod: s.kod, ime: 'igrač 1', rod: 'm' }).greska, /zauzet/);
+  assert.match(s.udji({ kod: s.kod, ime: 'Novi', rod: 'z' }).greska, /puna/);
   s.prekid(ig[2]);
   assert.equal(s.udji({ token: ig[2].token }).igrac, ig[2]);
   assert.ok(ig[2].veza);
@@ -66,21 +72,22 @@ test('profilna slika: prima samo JPEG, mijenja se i briše', (t) => {
   const { s, ig } = soba(3);
   t.after(() => clearTimeout(s.tajmer));
   const [a, b] = ig;
-  assert.match(s.postaviSliku(a, 'nije slika'), /ne može/);
+  assert.match(s.postaviSliku(a, 'nije slika', jpeg()), /ne može/);
+  for (const glava of [undefined, 'nije slika', jpeg(12000)]) assert.match(s.postaviSliku(a, jpeg(), glava), /ne može/); // bez slike za glavu ne prolazi ni prva
   assert.equal(a.izgled, 0);
-  s.postaviSliku(a, jpeg());
+  s.postaviSliku(a, jpeg(), jpeg());
   const prva = a.izgled;
   assert.match(prva, /^[0-9a-f]{24}$/);
   assert.ok(lik(prva).includes(`/slika/${prva}.jpg`));
-  s.postaviSliku(a, jpeg());
+  s.postaviSliku(a, jpeg(), jpeg());
   assert.ok(!s.slike.has(prva) && s.slike.size === 1);
-  assert.equal(s.udji({ kod: s.kod, ime: 'Novi' }).igrac.izgled, 3); // crtež 0 i dalje pripada prvom
+  assert.equal(s.udji({ kod: s.kod, ime: 'Novi', rod: 'z' }).igrac.izgled, 3); // crtež 0 i dalje pripada prvom
   s.upravljaj({ radnja: 'pocni', mod: 'selo' });
-  assert.match(s.postaviSliku(b, jpeg()), /u toku/);
+  assert.match(s.postaviSliku(b, jpeg(), jpeg()), /u toku/);
   s.upravljaj({ radnja: 'lobi' });
   s.postaviSliku(a, null);
   assert.equal(a.izgled, 0);
-  s.postaviSliku(b, jpeg());
+  s.postaviSliku(b, jpeg(), jpeg());
   s.izbaci(b.id);
   assert.equal(s.slike.size, 0);
 });
@@ -322,4 +329,293 @@ test('zacini: petnaest igrača i prazan lonac, svako dobije drugu riječ u sve t
   const sve = [];
   for (let r = 0; r < 3; r++) { sve.push(...ig.map((p) => s.stanje.rijeci[p.id])); s.dalje(); s.dalje(); }
   assert.equal(new Set(sve).size, 45);
+});
+
+test('fajront: uloge, noć, glasanje i pobjeda', () => {
+  for (let n = 4; n <= NAJVISE; n++) {
+    const u = Object.values(podijeliUloge(Array.from({ length: n }, (_, i) => `i${i}`)));
+    for (const x of ['djavo', 'doktor', 'policajac']) assert.equal(u.filter((y) => y === x).length, 1);
+    assert.equal(u.filter((y) => y === 'civil').length, n - 3);
+  }
+  const uloge = { a: 'djavo', b: 'doktor', c: 'policajac', d: 'civil' }, zivi = ['a', 'b', 'c', 'd'];
+  assert.equal(zrtvaNoci({ mete: { a: 'd', b: 'c', d: 'b' }, uloge, zivi }), 'd');
+  assert.equal(zrtvaNoci({ mete: { a: 'd', b: 'd' }, uloge, zivi }), null);
+  assert.equal(zrtvaNoci({ mete: { b: 'c', c: 'a', d: 'c' }, uloge, zivi }), null);
+  assert.equal(zrtvaNoci({ mete: { a: 'd', b: 'd' }, uloge, zivi: ['a', 'c', 'd'] }), 'd'); // mrtav doktor ne spašava
+  assert.equal(prebrojFajront({ a: 'd', b: 'd', c: 'a' }, zivi).osudjen, 'd');
+  assert.equal(prebrojFajront({ a: 'd', b: 'a' }, zivi).osudjen, null);
+  assert.equal(prebrojFajront({}, zivi).osudjen, null);
+  assert.equal(pobjednik(zivi, uloge), null);
+  assert.equal(pobjednik(['b', 'c', 'd'], uloge), 'ekipa');
+  assert.equal(pobjednik(['a', 'd'], uloge), 'djavo');
+});
+const fajront = (t, n, pokaziUloge = false, pokaziUbicu = false) => {
+  const x = soba(n);
+  t.after(() => clearTimeout(x.s.tajmer));
+  assert.equal(x.s.upravljaj({ radnja: 'pocni', mod: 'fajront', pokaziUloge, pokaziUbicu }), undefined);
+  assert.equal(x.s.korak, 'garderoba');
+  x.s.dalje();
+  const ko = (u) => x.ig.find((p) => x.s.stanje.uloge[p.id] === u);
+  return { ...x, djavo: ko('djavo'), doktor: ko('doktor'), policajac: ko('policajac'), civili: x.ig.filter((p) => x.s.stanje.uloge[p.id] === 'civil') };
+};
+/** Svi glasaju za jednog, sve do njegove smrti. Uz presudu se već zna koji snimak treba skinuti. */
+const osudi = (s, p) => { s.korak = 'glasanje'; s.stanje.glasovi = { [s.stanje.zivi.find((id) => id !== p.id)]: p.id }; s.dalje(); assert.equal(s.zaEkran().prikaz.ucitaj, `${s.stanje.smrt}_${s.stanje.sjedi[p.id]}`); s.dalje(); };
+/** Preskače pripovjedača i prizore dok ne dođe red na tu ulogu. */
+const doReda = (s, uloga) => { while (!(s.korak === 'noc' && s.stanje.budi === uloga)) s.dalje(); };
+const doJutra = (s) => { while (s.korak !== 'jutro') s.dalje(); };
+test('fajront: traži četiri igrača', () => {
+  const { s } = soba(3);
+  assert.match(s.upravljaj({ radnja: 'pocni', mod: 'fajront' }), /bar 4/);
+  assert.equal(s.faza, 'lobi');
+});
+test('fajront: svako ima svoje sjedalo, a ista smrt se ne ponavlja dok ne prođu ostale', (t) => {
+  for (let n = 4; n <= NAJVISE; n++) assert.equal(new Set(sjedala(n)).size, n);
+  const { s, ig } = fajront(t, 15);
+  assert.equal(new Set(s.zaEkran().prikaz.sto.map((x) => x.mjesto)).size, 15);
+  const vidjene = [];
+  for (const p of ig.slice(0, 5)) { osudi(s, p); assert.equal(s.korak, 'smrt'); vidjene.push(s.stanje.smrt); }
+  assert.equal(new Set(vidjene).size, 5);
+});
+test('fajront: tajne, mrtvi ćute, tok jedne partije', (t) => {
+  const { s, ig, djavo, doktor, policajac, civili } = fajront(t, 6);
+  const uloge = /djavo|doktor|policajac|civil/;
+  const cisto = () => { const { prizor, ...v } = s.zaEkran().prikaz; assert.ok(!uloge.test(JSON.stringify(v)), JSON.stringify(v)); assert.ok(!prizor || !('glumac' in prizor)); };
+  assert.equal(s.korak, 'uloga'); // bez uputstva, pravo u kafanu
+  for (const p of ig) {
+    const v = s.zaIgraca(p).prikaz;
+    assert.equal(v.uloga, s.stanje.uloge[p.id]);
+    assert.equal('provjere' in v, p === policajac);
+  }
+  cisto();
+  ig.forEach((p) => s.primi(p, { tip: 'spreman' }));
+  const zrtva = civili[0], izbor = { doktor: doktor.id, djavo: zrtva.id, policajac: djavo.id };
+  const crno = { korak: 'noc', preostalo: null, trajanje: null, prikaz: { vrsta: 'spavaj' } };
+  const spavaju = (budan) => { for (const v of [s.zaEkran(), ...ig.filter((p) => p !== budan).map((p) => s.zaIgraca(p))]) { for (const k in crno) assert.deepEqual(v[k], crno[k]); assert.ok(v.igraci.every((x) => !x.gotov)); } };
+  assert.equal(s.korak, 'prica');
+  spavaju();
+  for (const uloga of ['doktor', 'djavo', 'policajac']) {
+    const p = { doktor, djavo, policajac }[uloga];
+    s.dalje();
+    assert.equal(s.korak, 'prica'); // „budi se“, svi još žmire
+    spavaju();
+    assert.equal(s.primi(p, { tip: 'meta', za: izbor[uloga] }), undefined);
+    assert.equal(s.stanje.mete[p.id], undefined);
+    s.dalje();
+    assert.equal(s.korak, 'noc');
+    spavaju(p);
+    assert.equal(s.zaIgraca(p).prikaz.vrsta, 'meta');
+    assert.ok(s.zaIgraca(p).preostalo > 0);
+    for (const x of ig) if (x !== p) s.primi(x, { tip: 'meta', za: p.id }); // ko nije na redu, ne bira
+    assert.equal(s.korak, 'noc');
+    if (p !== doktor) assert.match(s.primi(p, { tip: 'meta', za: p.id }), /drugog/);
+    assert.match(s.primi(p, { tip: 'meta', za: '__proto__' }), /Izaberi/);
+    s.primi(p, { tip: 'meta', za: izbor[uloga] });
+    assert.equal(s.korak, 'prizor');
+    spavaju(p);
+    const v = s.zaIgraca(p).prikaz;
+    assert.equal(v.vrsta, 'mojPrizor');
+    assert.equal(v.prizor.uloga, uloga);
+    assert.equal(v.prizor.glumac.id, p.id);
+    assert.equal(v.prizor.meta, izbor[uloga]);
+    assert.equal(v.prizor.kad, p === doktor ? 'sebe' : 'noc');
+    assert.equal(v.nalaz, p === policajac ? true : undefined); // policajac sazna odmah, jer do jutra može umrijeti
+    s.dalje();
+    assert.equal(s.korak, 'prica');
+    spavaju();
+  }
+  s.dalje();
+  assert.equal(s.korak, 'prica'); // svanulo je
+  spavaju();
+  s.dalje();
+  assert.equal(s.korak, 'jutro');
+  cisto();
+  const mrtvi = () => s.zaEkran().prikaz.sto.filter((x) => x.mrtav).map((x) => x.id);
+  assert.deepEqual(mrtvi(), []);
+  const { prizor: vidi, vrsta } = s.zaIgraca(zrtva).prikaz;
+  assert.equal(vrsta, 'ubijen');
+  assert.deepEqual(vidi, { ...s.zaEkran().prikaz.prizor, glumac: null }); // vidi ubistvo, ali ne i ko je to bio
+  for (const p of ig) if (p !== zrtva) assert.deepEqual(s.zaIgraca(p).prikaz, s.zaEkran().prikaz);
+  cisto();
+  s.dalje();
+  assert.equal(s.korak, 'dan'); // uloga mrtvog ostaje tajna, pa nema koraka „otkrice“
+  assert.deepEqual(mrtvi(), [zrtva.id]);
+  cisto();
+  assert.deepEqual(s.zaIgraca(policajac).prikaz.provjere, [{ id: djavo.id, ime: djavo.ime, djavo: true }]);
+  assert.equal(s.zaIgraca(zrtva).prikaz.vrsta, 'mojDuh');
+  for (const p of ig) if (p !== policajac) assert.ok(!JSON.stringify({ ...s.zaIgraca(p).prikaz, uloga: 0 }).match(uloge));
+  const zivi = ig.filter((p) => p !== zrtva);
+  zivi.forEach((p) => s.primi(p, { tip: 'spreman' }));
+  assert.equal(s.korak, 'glasanje');
+  s.primi(zrtva, { tip: 'glas', za: djavo.id });
+  assert.deepEqual(s.stanje.glasovi, {});
+  assert.match(s.primi(doktor, { tip: 'glas', za: zrtva.id }), /Izaberi/);
+  zivi.forEach((p) => s.primi(p, { tip: 'glas', za: p === djavo ? doktor.id : djavo.id }));
+  assert.equal(s.korak, 'osuda');
+  cisto();
+  s.dalje(); s.dalje();
+  assert.equal(s.korak, 'pobjeda');
+  assert.equal(s.zaEkran().prikaz.pobjednik, 'ekipa');
+  assert.equal(djavo.bodovi, 0);
+  assert.ok([zrtva, doktor, policajac].every((p) => p.bodovi === 100));
+  s.dalje();
+  assert.equal(s.faza, 'kraj');
+  assert.equal(s.zaEkran().prikaz.poredak.find((r) => r.id === djavo.id).lik, 'Đavo');
+});
+test('fajront: uloga mrtvog se pošalje tek kad umre, dok ista smrt još traje', (t) => {
+  const { s, djavo, civili } = fajront(t, 6, true);
+  doReda(s, 'djavo');
+  s.primi(djavo, { tip: 'meta', za: civili[0].id });
+  doJutra(s);
+  assert.equal(s.korak, 'jutro');
+  assert.ok(!JSON.stringify(s.zaEkran().prikaz).includes('civil'));
+  const prije = s.zaEkran().prikaz.prizor;
+  s.dalje();
+  const p = s.zaEkran().prikaz;
+  assert.equal(p.uloga, 'civil');
+  assert.deepEqual({ ...p.prizor, od: 0 }, prije);
+  assert.ok(p.prizor.od > 4 && !p.sto.some((x) => x.mrtav));
+  s.dalje();
+  assert.equal(s.korak, 'dan');
+  osudi(s, civili[1]); // isto važi i kad se neko objesi danju
+  assert.ok(!JSON.stringify(s.zaEkran().prikaz).includes('civil'));
+  const od = s.zaEkran().prikaz.smrt;
+  s.dalje();
+  assert.deepEqual({ ...s.zaEkran().prikaz.smrt, od: 0 }, od);
+  assert.equal(s.zaEkran().prikaz.uloga, 'civil');
+});
+test('fajront: žrtva vidi ubicu samo kad domaćin to izabere, a spašeni ne vidi ništa', (t) => {
+  const { s, ig, djavo, civili } = fajront(t, 6, false, true);
+  doReda(s, 'djavo');
+  s.primi(djavo, { tip: 'meta', za: civili[0].id });
+  doJutra(s);
+  assert.equal(s.zaIgraca(civili[0]).prikaz.prizor.glumac.id, djavo.id);
+  for (const p of ig) if (p !== civili[0]) assert.ok(!('glumac' in s.zaIgraca(p).prikaz.prizor));
+  const b = fajront(t, 6);
+  doReda(b.s, 'doktor');
+  b.s.primi(b.doktor, { tip: 'meta', za: b.civili[0].id });
+  doReda(b.s, 'djavo');
+  b.s.primi(b.djavo, { tip: 'meta', za: b.civili[0].id });
+  doJutra(b.s);
+  assert.equal(b.s.korak, 'jutro');
+  for (const p of b.ig) assert.ok(!b.s.zaIgraca(p).prikaz.prizor);
+});
+test('fajront: svaka uloga ima prizore, a noću svi traju jednako', () => {
+  for (const [id, u] of Object.entries(ULOGE)) {
+    assert.ok(u.ime && u.pitanje && Object.keys(u.animacije.noc).length, id);
+    for (const [ime, a] of Object.entries(u.animacije).flatMap(([, x]) => Object.entries(x))) {
+      assert.ok(a.traje >= UDAR && a.traje < 20 && a.kamera && a.glumac, `${id}/${ime}`);
+      for (const dio of ['kamera', 'svjetlo', 'meta', 'glumac', 'gori', 'prazna']) if (a[dio]) assert.ok(a[dio][0][0] === 0 && a[dio].every(([x], i) => !i || x > a[dio][i - 1][0]), `${ime}/${dio}: kadrovi idu redom od nule`);
+    }
+  }
+});
+test('fajront: izbačen đavo završava igru, a telefon bez veze je ne koči', (t) => {
+  const a = fajront(t, 5);
+  doReda(a.s, 'doktor');
+  a.s.prekid(a.doktor); // zaključan telefon: red ga čeka do kraja vremena, a kad se vrati, bira
+  assert.equal(a.s.korak, 'noc');
+  a.s.udji({ token: a.doktor.token });
+  assert.equal(a.s.zaIgraca(a.doktor).prikaz.vrsta, 'meta');
+  a.s.dalje(); a.s.dalje(); // nije izabrao
+  assert.equal(a.s.korak, 'prica');
+  const b = fajront(t, 5);
+  b.s.dalje();
+  b.s.izbaci(b.djavo.id);
+  assert.equal(b.s.korak, 'pobjeda');
+  assert.equal(b.s.stanje.pobjednik, 'ekipa');
+});
+
+test('fajront: mrtvu ulogu pripovjedač i dalje zove, osim kad se uloge mrtvih otkrivaju', (t) => {
+  for (const otkriva of [false, true]) {
+    const { s, ig, doktor } = fajront(t, 6, otkriva);
+    s.stanje.zivi = s.stanje.zivi.filter((id) => id !== doktor.id);
+    s.dalje();
+    assert.equal(s.stanje.red.some((k) => k.budi === 'doktor'), !otkriva);
+    if (otkriva) continue;
+    doReda(s, 'doktor');
+    assert.ok(s.trajanje >= 4000 && s.trajanje <= 12000);
+    for (const p of ig) assert.deepEqual([s.zaIgraca(p).prikaz, s.zaIgraca(p).trajanje], [{ vrsta: 'spavaj' }, null]);
+    s.primi(doktor, { tip: 'meta', za: ig.find((p) => p !== doktor).id });
+    assert.deepEqual(s.stanje.mete, {});
+    s.dalje();
+    assert.equal(s.korak, 'prizor'); // i prazan prizor traje, da se ne čuje razlika
+  }
+});
+test('fajront: snimak ide svima, a korak čeka da se izgovori', (t) => {
+  const { s, ig } = fajront(t, 5);
+  s.stanje.glas = { noc: [{ put: '/fajront/glas/noc.mp3', traje: 6 }] };
+  assert.deepEqual(s.zaIgraca(ig[0]).snimci, ['/fajront/glas/noc.mp3']);
+  s.dalje();
+  assert.equal(s.trajanje, 6400);
+  for (const p of ig) assert.equal(s.zaIgraca(p).glas.put, '/fajront/glas/noc.mp3');
+  s.dalje();
+  assert.equal(s.trajanje, 2000); // bez snimka je kratka pauza
+  assert.equal(s.zaIgraca(ig[0]).glas, undefined);
+});
+test('glas: trajanje mp3 i spisak onih koji fale', () => {
+  const okvir = Buffer.alloc(417); okvir.set([0xff, 0xfb, 0x90, 0x00]); // 128 kb/s, 44.1 kHz
+  const id3 = Buffer.concat([Buffer.from('ID3'), Buffer.from([3, 0, 0, 0, 0, 1, 0]), Buffer.alloc(128, 0xff)]);
+  assert.ok(Math.abs(trajanjeMp3(Buffer.concat([id3, ...Array(100).fill(okvir)])) - 100 * 1152 / 44100) < 0.03);
+  assert.equal(trajanjeMp3(Buffer.from('nije zvuk')), 0);
+  assert.deepEqual(ucitajGlas('nema-te-mape', { a: '', b: '' }), { snimci: {}, fale: ['a', 'b'], neispravne: [] });
+  assert.deepEqual(ucitajGlas('fajront/glas', REPLIKE).neispravne, []);
+});
+
+test('garderoba: svako ima svoje odijelo, bira se slobodno, a tuđe i izmišljeno ne može', (t) => {
+  const { s, ig } = soba(15);
+  t.after(() => clearTimeout(s.tajmer));
+  assert.equal(new Set(ig.map((p) => kljucOdijela(p.odijelo))).size, 15);
+  const [a, b] = ig, prije = a.odijelo;
+  assert.match(s.obuci(a, { ...b.odijelo }), /neko nosi/);
+  for (const x of [null, 'odijelo', {}, { ...prije, sesir: '__proto__' }, { ...prije, boja: ['bordo'] }, { ...prije, kroj: 'krvnik' }]) assert.match(s.obuci(a, x), /ne postoji/);
+  assert.deepEqual(a.odijelo, prije);
+  const slobodno = Object.keys(BOJE).flatMap((boja) => Object.keys(SESIRI).map((sesir) => ({ kroj: 'haljina', sesir, boja }))).find((o) => !s.nosiNeko(o));
+  assert.equal(s.obuci(a, { ...slobodno, visak: 1 }), undefined);
+  assert.deepEqual(a.odijelo, slobodno);
+  assert.equal(s.obuci(a, slobodno), undefined);
+  s.upravljaj({ radnja: 'pocni', mod: 'fajront' });
+  assert.deepEqual(s.zaEkran().prikaz.sto.find((x) => x.id === a.id).odijelo, slobodno);
+  assert.equal(s.korak, 'garderoba'); // prvo se svi obuku i slikaju, a uloge još niko ne zna
+  const { snimci } = s.zaEkran(); // spisak svih snimaka je svima isti
+  for (const p of [null, ...ig]) {
+    const { snimci: njegovi, ...v } = p ? s.zaIgraca(p) : s.zaEkran();
+    assert.deepEqual(njegovi, snimci);
+    assert.ok(!/djavo|doktor|policajac|civil|"uloga/.test(JSON.stringify(v)));
+  }
+  const jpeg = Buffer.concat([Buffer.from([255, 216, 255]), Buffer.alloc(200, 7), Buffer.from([255, 217])]).toString('base64');
+  assert.equal(s.obuci(a, prije), undefined);
+  assert.equal(s.postaviSliku(a, jpeg, jpeg), undefined);
+  assert.equal(typeof s.zaEkran().prikaz.sto.find((x) => x.id === a.id).izgled, 'string');
+  s.prekid(b); // zaključan telefon ne koči ostale
+  ig.filter((p) => p !== b).forEach((p) => s.primi(p, { tip: 'spreman' }));
+  assert.equal(s.korak, 'uloga');
+  assert.equal(s.stanje.spremni.length, 0);
+  assert.match(s.obuci(a, slobodno), /u toku/);
+  assert.match(s.postaviSliku(a, jpeg, jpeg), /u toku/);
+});
+test('garderoba: znakovi na modelu postaju izabrane boje, a ostalo se ne dira', () => {
+  const ugao = (...c) => { const b = new Uint8Array(20); b.set(c, 12); return b; };
+  const v = (...u) => ({ bajtovi: Uint8Array.from(u.flatMap((x) => [...x])), kom: u.length });
+  const { bajtovi, kom } = sasij({ kroj: 'odijelo', sesir: 'slamnati', boja: 'plava' }, v(ugao(125, 0, 0), ugao(250, 0, 250), ugao(224, 181, 160)), v(ugao(250, 0, 0), ugao(0, 250, 0)));
+  const boje = Array.from({ length: kom }, (_, i) => [...bajtovi.slice(i * 20 + 12, i * 20 + 15)]);
+  assert.deepEqual(boje, [BOJE.plava.kaput.map((x) => x / 2), BOJE.plava.kravata, [224, 181, 160], SESIRI.slamnati.boja, BOJE.plava.traka]);
+});
+
+test('fajront: pripovjedač kaže ime mrtvog, a skidaju se sva imena, da se ne vidi ko je na redu', (t) => {
+  const { s, ig } = soba(5);
+  t.after(() => clearTimeout(s.tajmer));
+  s.upravljaj({ radnja: 'pocni', mod: 'fajront' });
+  s.stanje.glas = { 'noc-smrt': [{ put: '/opsta.mp3', traje: 2 }], presuda: [{ put: '/presuda.mp3', traje: 2 }] };
+  ig.slice(0, 4).forEach((p, i) => { p.snimci = { presuda: { put: `/ime/${i}.mp3`, traje: 9 } }; }); // petom ime još nije gotovo
+  const skida = s.zaIgraca(ig[4]).snimci;
+  for (let i = 0; i < 4; i++) assert.ok(skida.includes(`/ime/${i}.mp3`));
+  assert.deepEqual(s.zaIgraca(ig[0]).snimci, skida);
+  const presudi = (p) => { s.korak = 'glasanje'; s.stanje.glasovi = { [ig.find((x) => x !== p).id]: p.id }; s.dalje(); };
+  presudi(ig[1]);
+  assert.equal(s.zaIgraca(ig[0]).glas.put, '/ime/1.mp3');
+  assert.ok(s.trajanje >= 9000); // korak čeka da se ime izgovori
+  presudi(ig[4]);
+  assert.equal(s.zaIgraca(ig[0]).glas.put, '/presuda.mp3');
+  Object.assign(ig[2], { snimciOd: Date.now() }); // tek je gotovo, telefoni ga još nemaju
+  presudi(ig[2]);
+  assert.equal(s.zaIgraca(ig[0]).glas.put, '/presuda.mp3');
 });

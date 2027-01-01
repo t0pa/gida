@@ -3,10 +3,15 @@ import { veza } from '/zajednicko/veza.js';
 import { lik, gida } from '/zajednicko/likovi.js';
 import { MODOVI, PAKETI, BESKRAJNE } from '/zajednicko/modovi.js';
 import { BOJE_OLOVKE, GUMICA, NAJVISE_POTEZA, NAJVISE_KANTI, pripremi, potez, figura, uzmiRub, pokaziRub } from '/zajednicko/crtez.js';
+import { fajront } from '/fajront/prikazi.js';
+import { garderoba } from '/fajront/garderoba.js';
+import { otkljucaj, pripovijedaj } from '/zajednicko/glas.js';
+import { budan } from '/zajednicko/budan.js';
 
+for (const x of ['pointerup', 'touchend', 'click', 'keydown']) addEventListener(x, () => { otkljucaj(); budan(); }, true); // zvuk smije tek poslije dodira
 const $ = (id) => document.getElementById(id);
 const pamti = { uzmi: (k) => { try { return localStorage.getItem(`gida-${k}`); } catch { return null; } }, stavi: (k, v) => { try { v ? localStorage.setItem(`gida-${k}`, v) : localStorage.removeItem(`gida-${k}`); } catch { /* privatni prozor */ } } };
-let s = null, kljuc = '', token = pamti.uzmi('token'), naKrajuVremena = null;
+let ormar = null, s = null, kljuc = '', token = pamti.uzmi('token'), naKrajuVremena = null;
 const casovnik = sat();
 setInterval(() => { if (naKrajuVremena && casovnik.preostalo() < 500) { const f = naKrajuVremena; naKrajuVremena = null; f(); } }, 80);
 
@@ -18,15 +23,16 @@ const forma = (naSlanje, ...djeca) => h('form', { onsubmit: (e) => { e.preventDe
 const dugme = (tekst) => h('button.glavno', { type: 'submit' }, tekst);
 
 function ulaz() {
-  s = null; kljuc = 'ulaz'; naKrajuVremena = null;
+  s = null; ormar = null; kljuc = 'ulaz'; naKrajuVremena = null;
   casovnik.postavi(null);
   document.body.dataset.mod = '';
   if ($('meni').open) $('meni').close();
   $('vrh').replaceChildren(h('span.ime', {}, 'Gida'));
   $('scena').className = '';
-  $('scena').replaceChildren(h('div.gida', { svg: gida }), forma((f) => { pamti.stavi('ime', f.get('ime')); posalji({ tip: 'udji', kod: f.get('kod'), ime: f.get('ime') }); },
+  $('scena').replaceChildren(h('div.gida', { svg: gida }), forma((f) => { pamti.stavi('ime', f.get('ime')); pamti.stavi('rod', f.get('rod')); posalji({ tip: 'udji', kod: f.get('kod'), ime: f.get('ime'), rod: f.get('rod') }); },
     h('label', {}, 'Kod sa velikog ekrana', h('input.kod', { name: 'kod', maxLength: 4, required: true, autocomplete: 'off', autocapitalize: 'characters', spellcheck: false, value: new URLSearchParams(location.search).get('kod') ?? '' })),
-    h('label', {}, 'Tvoj nadimak', h('input', { name: 'ime', maxLength: 14, required: true, autocomplete: 'nickname', value: pamti.uzmi('ime') ?? '' })), dugme('Uđi u igru')));
+    h('label', {}, 'Tvoj nadimak', h('input', { name: 'ime', maxLength: 14, required: true, autocomplete: 'nickname', value: pamti.uzmi('ime') ?? '' })),
+    h('div.rod', { role: 'group', 'aria-label': 'Muško ili žensko' }, [['m', 'Muško'], ['z', 'Žensko']].map(([v, t]) => h('label', {}, h('input', { type: 'radio', name: 'rod', value: v, required: true, checked: pamti.uzmi('rod') === v }), t))), dugme('Uđi u igru')));
 }
 
 // Kamera preko polja za datoteku radi i bez HTTPS-a. Polje stoji van scene, jer se scena
@@ -36,22 +42,31 @@ const kamera = h('input', { type: 'file', accept: 'image/*', hidden: true, oncha
   const d = kamera.files[0];
   kamera.value = '';
   if (!d) return;
-  try { slikaNaCekanju = await smanji(d); } catch { return javi('Ova slika ne može da se otvori. Probaj drugu.'); }
+  slikaNaCekanju = await procitajLice(d);
+  if (!slikaNaCekanju) return;
   if (s) posaljiSliku(); // inače ide čim se veza vrati
 } });
 kamera.setAttribute('capture', 'user');
 document.body.append(kamera);
-function posaljiSliku() { if (slikaNaCekanju && ws.posalji({ tip: 'slika', slika: slikaNaCekanju })) slikaNaCekanju = null; }
-/** Kvadrat 320 x 320 iz sredine, malo više prema vrhu gdje je lice. Ponovno snimanje briše i lokaciju iz slike. */
-async function smanji(datoteka) {
-  const url = URL.createObjectURL(datoteka), slika = new Image();
+function posaljiSliku() { if (slikaNaCekanju && ws.posalji({ tip: 'slika', ...slikaNaCekanju })) slikaNaCekanju = null; }
+/** Sam nađe lice na slici. Na server idu samo kvadrat oko lica i slika za 3D glavu, bez lokacije iz originala. Vraća null ako igrač odustane. */
+async function procitajLice(datoteka) {
+  const d = $('meni'), url = URL.createObjectURL(datoteka), slika = new Image();
+  const kaze = (naslov, ...dugmad) => { d.replaceChildren(h('h2', { role: 'status' }, naslov), h('div.izbori', {}, dugmad)); if (!d.open) d.showModal(); };
+  const opet = (naslov) => { kaze(naslov, h('button', { onclick: () => { d.close(); kamera.click(); } }, 'Druga slika'), h('button', { onclick: () => d.close() }, 'Odustani')); return null; };
+  let odustao = false;
   try {
+    kaze('Tražim lice…', h('button', { onclick: () => { odustao = true; d.close(); } }, 'Odustani'));
     slika.src = url;
-    await slika.decode();
-    const a = Math.min(slika.naturalWidth, slika.naturalHeight), p = h('canvas', { width: 320, height: 320 });
-    p.getContext('2d').drawImage(slika, (slika.naturalWidth - a) / 2, (slika.naturalHeight - a) * 0.4, a, a, 0, 0, 320, 320);
-    for (const q of [0.85, 0.7, 0.5, 0.3]) { const t = p.toDataURL('image/jpeg', q).split(',')[1]; if (t.length <= 45000) return t; }
-    throw new Error('prevelika');
+    try { await slika.decode(); } catch { return opet('Ova slika ne može da se otvori. Probaj drugu.'); }
+    let lice, tacke;
+    try { lice = await import('/zajednicko/lice/lice.js'); tacke = await lice.nadjiLice(slika); } catch (e) { console.error(e); return odustao ? null : opet('Traženje lica nije uspjelo na ovom telefonu. Probaj ponovo.'); }
+    if (odustao) return null;
+    if (!tacke) return opet('Na slici se ne vidi lice. Slikaj se izbliza i gledaj pravo u kameru.');
+    const jpeg = (p, najvise) => { for (const q of [0.92, 0.85, 0.7, 0.5, 0.3]) { const t = p.toDataURL('image/jpeg', q).split(',')[1]; if (t.length <= najvise) return t; } throw new Error('prevelika'); };
+    const gotovo = { slika: jpeg(lice.kvadrat(slika, tacke), 45000), glava: jpeg(lice.slikaGlave(slika, tacke), 14000) };
+    d.close();
+    return gotovo;
   } finally { URL.revokeObjectURL(url); }
 }
 const profil = (ja) => [lice(ja.izgled, '.veliki'), h('div.profil', {}, h('button', { onclick: () => kamera.click() }, typeof ja.izgled === 'string' ? 'Slikaj se ponovo' : 'Slikaj se'), typeof ja.izgled === 'string' && h('button', { onclick: () => posalji({ tip: 'slika', slika: null }) }, 'Vrati crtež'))];
@@ -62,7 +77,15 @@ function pitajSmjer() {
   d.replaceChildren(h('h2', {}, 'Odakle se crta?'), h('div.izbori', {}, h('button', { onclick: pocni(false) }, 'Od glave prema dolje'), h('button', { onclick: pocni(true) }, 'Od nogu prema gore'), h('button', { onclick: () => d.close() }, 'Odustani')));
   d.showModal();
 }
-const izborModa = () => h('div.izbori', {}, Object.entries(MODOVI).map(([id, m]) => h('button', { onclick: () => (id === 'sklepaj' ? pitajSmjer() : upravljaj('pocni', { mod: id })) }, h('span', {}, h('strong', {}, m.ime), h('br'), m.kratko))));
+function pitajUloge() {
+  const d = $('meni');
+  const pitaj = (pitanje, da, ne, dalje) => d.replaceChildren(h('h2', {}, pitanje), h('div.izbori', {}, h('button', { onclick: () => dalje(true) }, da), h('button', { onclick: () => dalje(false) }, ne), h('button', { onclick: () => d.close() }, 'Odustani')));
+  pitaj('Kad neko umre, vidi li se koja je to uloga?', 'Pokaži ulogu', 'Ostaje tajna', (pokaziUloge) => pitaj('Kad đavo noću ubije, vidi li žrtva ko je to bio?', 'Vidi mu lice', 'Vidi samo crnu sjenu', (pokaziUbicu) => { d.close(); upravljaj('pocni', { mod: 'fajront', pokaziUloge, pokaziUbicu }); }));
+  d.showModal();
+}
+const PITAJ = { sklepaj: pitajSmjer, fajront: pitajUloge };
+const izborModa = (n) => h('div.izbori', {}, Object.entries(MODOVI).map(([id, m]) => { const fali = n < (s.najmanjeZa[id] ?? s.najmanje); return h('button', { disabled: fali, onclick: () => (PITAJ[id] ? PITAJ[id]() : upravljaj('pocni', { mod: id })) }, h('span', {}, h('strong', {}, m.ime), h('br'), fali ? `Treba bar ${s.najmanjeZa[id]} igrača` : m.kratko)); }));
+const dugmeModela = (f = (x) => x) => (s.modelGlasa === null || (s.faza === 'igra' && s.mod !== 'fajront') ? [] : [h('button', { onclick: f(() => upravljaj('modelGlasa', { ukljucen: !s.modelGlasa })) }, s.modelGlasa ? 'Isključi model glasa' : 'Uključi model glasa')]);
 const izborPaketa = () => h('div.izbori.dva', { role: 'group', 'aria-label': 'Paket pitanja' }, Object.entries(PAKETI).map(([id, ime]) => h('button', { 'aria-pressed': String(s.paket === id), onclick: () => upravljaj('paket', { paket: id }) }, ime)));
 
 function pisanje({ najvise, polje, natpis, provjera, slanje }) {
@@ -217,13 +240,13 @@ function crtanje(p) {
     predaj];
 }
 
-/** Tajna je na ekranu samo dok je prst na karti. Dok je sakrivena, uljezova karta izgleda kao i svaka druga. */
-function tajnaKarta(p) {
+/** Tajna je na ekranu samo dok je prst na karti. Dok je sakrivena, svaka karta izgleda isto, a crvena je tek kad se otkrije. */
+function tajnaKarta(crvena, tajna) {
   const karta = h('button.tajna', { type: 'button' });
   const pokazi = (da) => {
-    karta.classList.toggle('jeste', da && p.uljez);
+    karta.classList.toggle('jeste', da && crvena);
     karta.replaceChildren(...(da
-      ? [h('span', {}, p.uljez ? 'Ti si uljez (impostor). Tvoj trag:' : 'Tajna riječ:'), h('strong', {}, p.uljez ? p.trag : p.rijec), h('span', {}, p.uljez ? 'Pravi se da znaš riječ i slušaj šta drugi pričaju.' : 'Opisuj je tako da te ekipa prepozna, a uljez ne shvati.')]
+      ? tajna
       : [h('strong', {}, 'Drži da vidiš'), h('span', {}, 'Kad pustiš prst, sakrije se.')]));
   };
   karta.addEventListener('pointerdown', (e) => { if (!e.isPrimary) return; try { karta.setPointerCapture(e.pointerId); } catch { /* prst je već dignut */ } pokazi(true); });
@@ -243,7 +266,7 @@ const PRIKAZI = {
     const ja = s.igraci.find((p) => p.id === s.ja);
     if (s.domacin !== s.ja) return [...profil(ja), h('h2', {}, `${ja.ime}, u igri si!`), h('p', {}, 'Čekamo da domaćin izabere igru.')];
     const n = s.igraci.filter((p) => p.veza).length;
-    return [...profil(ja), h('h2', {}, 'Ti si domaćin'), h('p', {}, n < s.najmanje ? `Prijavljeno: ${n}. Treba bar ${s.najmanje} igrača.` : 'Kad svi uđu, izaberi igru.'), izborPaketa(), n >= s.najmanje && izborModa()];
+    return [...profil(ja), h('h2', {}, 'Ti si domaćin'), h('p', {}, n < s.najmanje ? `Prijavljeno: ${n}. Treba bar ${s.najmanje} igrača.` : 'Kad svi uđu, izaberi igru.'), izborPaketa(), h('div.izbori', {}, dugmeModela()), n >= s.najmanje && izborModa(n)];
   },
   uputstvo: () => [h('h2', {}, MODOVI[s.mod].ime), ...MODOVI[s.mod].koraci.map((k) => h('p', {}, k))],
   cekaj: (p) => [lice(s.igraci.find((x) => x.id === s.ja).izgled, '.veliki'), h('h2', {}, p.tekst)],
@@ -267,7 +290,7 @@ const PRIKAZI = {
   crtajDio: crtanje,
   kumuj: (p) => [h('h2', {}, 'Čestitamo, kume! Kako se zove?'), h('div.okvir', {}, figura(p.lik)), forma((f) => posalji({ tip: 'ime', tekst: f.get('t') }), h('input', { name: 't', maxLength: 32, required: true, autocomplete: 'off', placeholder: 'Ime kumčeta', 'aria-label': 'Ime kumčeta' }), dugme('Daj mu ime'))],
   birajLika: (p) => [h('h2', {}, 'Ko je najljepši?'), h('div.likovi', {}, p.likovi.map((l) => h('button', { onclick: () => posalji({ tip: 'lik', izbor: l.i }) }, figura(l), l.ime)))],
-  tajna: (p) => [tajnaKarta(p), p.prvi && h('p', {}, h('strong', {}, 'Ti počinješ krug.')),
+  tajna: (p) => [tajnaKarta(p.uljez, [h('span', {}, p.uljez ? 'Ti si uljez (impostor). Tvoj trag:' : 'Tajna riječ:'), h('strong', {}, p.uljez ? p.trag : p.rijec), h('span', {}, p.uljez ? 'Pravi se da znaš riječ i slušaj šta drugi pričaju.' : 'Opisuj je tako da te ekipa prepozna, a uljez ne shvati.')]), p.prvi && h('p', {}, h('strong', {}, 'Ti počinješ krug.')),
     p.spreman ? h('p', {}, 'Zabilježeno. Glasamo kad svi budu spremni.') : h('button.glavno', { onclick: () => posalji({ tip: 'spreman' }) }, 'Možemo glasati')],
   pogodiRijec: (p) => [h('h2', {}, p.uhvacen ? 'Uhvaćen si! Imaš još jednu šansu.' : 'Izvukao si se! Možeš uzeti sve.'), h('p', {}, 'Koju riječ su svi imali? Imaš jedan pokušaj, a pogodak nosi sve bodove runde.'), h('p', {}, 'Tvoj trag: ', h('strong', {}, p.trag)), forma((f) => posalji({ tip: 'rijec', tekst: f.get('t') }), h('input', { name: 't', maxLength: 30, required: true, autocomplete: 'off', 'aria-label': 'Tajna riječ' }), dugme('To je ta riječ'))],
   smisli: (p) => [h('h2', {}, `Ko će biti ${p.za}?`), h('p', {}, 'Upiši poznatu osobu, lika ili nekog koga cijela ekipa zna.'), forma((f) => posalji({ tip: 'lik', tekst: f.get('t') }), h('input', { name: 't', maxLength: 40, required: true, autocomplete: 'off', 'aria-label': 'Ime lika ili osobe' }), dugme('Zalijepi na čelo'))],
@@ -297,37 +320,46 @@ function meni() {
     h('button', { onclick: radi(() => upravljaj('pauza')) }, s.pauza ? 'Nastavi igru' : 'Pauza'),
     ...(s.pauza ? [] : [h('button', { onclick: radi(() => upravljaj('preskoci')) }, 'Preskoči ovaj dio')]),
     h('button', { onclick: (e) => { if (siguran) { upravljaj(beskrajna ? 'zavrsi' : 'lobi'); d.close(); } siguran = true; e.currentTarget.textContent = beskrajna ? 'Dodirni opet da završiš igru za sve' : 'Dodirni opet da prekineš igru'; } }, beskrajna ? 'Završi igru' : 'Prekini igru')] : []),
-  ...s.igraci.filter((p) => p.id !== s.ja).map(izbaci), h('button', { onclick: () => d.close() }, 'Zatvori')));
+  ...dugmeModela(radi), ...s.igraci.filter((p) => p.id !== s.ja).map(izbaci), h('button', { onclick: () => d.close() }, 'Zatvori')));
   d.showModal();
 }
 
 function nacrtaj() {
   const p = s.prikaz, ja = s.igraci.find((x) => x.id === s.ja), gazda = s.domacin === s.ja;
   document.body.dataset.mod = s.faza === 'igra' ? s.mod : '';
+  if (p.vrsta !== 'garderoba') ormar = null;
+  else ormar ??= garderoba({ javi, slikaj: () => kamera.click(), gotovo: () => posalji({ tip: 'spreman' }), obuci: (odijelo) => { if (posalji({ tip: 'obuci', odijelo })) pamti.stavi('odijelo', JSON.stringify(odijelo)); } });
+  ormar?.osvjezi(s);
+  const kafana = s.faza === 'igra' && s.mod === 'fajront' && p.vrsta !== 'cekaj' && !ormar && fajront(s, { posalji, javi, proteklo: () => (s.trajanje - casovnik.preostalo()) / 1000 });
   $('vrh').replaceChildren(lice(ja.izgled), h('span.ime', {}, s.faza === 'lobi' ? ja.ime : `${ja.ime}, ${ja.bodovi}`), ...(gazda ? [h('button', { onclick: meni }, 'Meni')] : []), ...(s.faza === 'igra' ? [h('span.broj', { 'data-sat': true, role: 'timer' })] : []));
   document.querySelector('.zavjesa')?.remove();
   if (s.pauza) document.body.append(h('div.zavjesa', {}, 'Pauza'));
   const { potezi, tudji, viri, ...bitno } = p;
-  const novi = JSON.stringify([bitno, s.faza === 'igra' ? s.korak : [s.igraci.map((x) => [x.id, x.veza, x.izgled]), s.paket, s.domacin]]);
+  const novi = JSON.stringify([bitno, s.faza === 'igra' ? s.korak : [s.igraci.map((x) => [x.id, x.veza, x.izgled]), s.paket, s.modelGlasa, s.domacin]]);
   if (novi === kljuc) return;
   kljuc = novi;
   naKrajuVremena = null;
   if (ws) $('poruka').hidden = true;
   $('scena').className = SREDINA.includes(p.vrsta) || (p.vrsta === 'lobi' && !gazda) ? 'sredina' : p.vrsta.startsWith('crtaj') ? 'crta' : '';
-  $('scena').replaceChildren(...PRIKAZI[p.vrsta](p).filter(Boolean));
+  $('scena').replaceChildren(...(ormar ? ormar.elementi : kafana ? kafana() : PRIKAZI[p.vrsta](p)).filter(Boolean));
   scrollTo(0, 0);
 }
 
+/** Link sa kodom, nadimkom i rodom (m ili z) ulazi sam, bez forme. Koristi ga proba, server/proba.js. */
+function udjiIzLinka() {
+  const p = new URLSearchParams(location.search), kod = p.get('kod'), ime = p.get('ime'), rod = p.get('rod');
+  if (kod && ime && rod) ws.posalji({ tip: 'udji', kod, ime, rod });
+}
 // Nešto se vidi i prije nego što se veza uspostavi.
 if (token) { $('scena').className = 'sredina'; $('scena').replaceChildren(h('div.gida', { svg: gida }), h('h2', {}, 'Vraćam te u igru...')); } else ulaz();
 
 const ws = veza({
-  naOtvoreno() { $('poruka').hidden = true; if (token) ws.posalji({ tip: 'udji', token }); else if (kljuc !== 'ulaz') ulaz(); },
+  naOtvoreno() { $('poruka').hidden = true; if (token) ws.posalji({ tip: 'udji', token }); else { if (kljuc !== 'ulaz') ulaz(); udjiIzLinka(); } },
   naPrekid: () => javi('Veza je prekinuta. Vraćam te u igru.', true),
   naPoruku(m) {
-    if (m.tip === 'dobrodosao') { token = m.token; pamti.stavi('token', token); } else if (m.tip === 'greska') {
-      if (m.ponovo) { token = null; pamti.stavi('token', null); ulaz(); }
+    if (m.tip === 'dobrodosao') { if (m.token !== token && pamti.uzmi('odijelo')) ws.posalji({ tip: 'obuci', odijelo: JSON.parse(pamti.uzmi('odijelo')) }); token = m.token; pamti.stavi('token', token); } else if (m.tip === 'greska') {
+      if (m.ponovo) { token = null; pamti.stavi('token', null); ulaz(); udjiIzLinka(); }
       javi(m.tekst);
-    } else if (m.tip === 'izbacen') { token = null; pamti.stavi('token', null); ulaz(); javi('Domaćin te je uklonio iz igre.'); } else if (m.tip === 'zamijenjen') { ws.ugasi(); javi('Igra je otvorena u drugom prozoru. Nastavi tamo.', true); } else if (m.tip === 'stanje') { s = m; casovnik.postavi(m.preostalo, m.pauza); nacrtaj(); posaljiSliku(); }
+    } else if (m.tip === 'izbacen') { token = null; pamti.stavi('token', null); ulaz(); javi('Domaćin te je uklonio iz igre.'); } else if (m.tip === 'zamijenjen') { ws.ugasi(); javi('Igra je otvorena u drugom prozoru. Nastavi tamo.', true); } else if (m.tip === 'stanje') { s = m; casovnik.postavi(m.preostalo, m.pauza); nacrtaj(); pripovijedaj(m, javi); posaljiSliku(); }
   },
 });

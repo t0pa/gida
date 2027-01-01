@@ -8,11 +8,16 @@ main.sredina { justify-content: center; align-items: center; text-align: center;
 h1 { font-size: 72px; } h2 { font-size: 27px; }
 .gida { width: 135px; align-self: center; } .veliki { width: 130px; height: 130px; }
 .veliki { align-self: center; flex: none; }
-.profil { display: flex; justify-content: center; gap: 10px; } .profil button { background: var(--bijela); color: var(--tinta); border-radius: 6px; padding: 11px 18px; min-height: 46px; font-weight: 700; }
+.profil { display: flex; flex-wrap: wrap; justify-content: center; gap: 10px; } .profil button { white-space: nowrap; background: var(--bijela); color: var(--tinta); border-radius: 6px; padding: 11px 18px; min-height: 46px; font-weight: 700; }
 form { display: flex; flex-direction: column; gap: 16px; }
 label { display: grid; gap: 6px; font-weight: 700; }
 input, textarea { width: 100%; padding: 14px; font-size: 20px; border: 3px solid var(--tinta); border-radius: 6px; background: var(--bijela); color: var(--tinta); font-weight: 600; }
 textarea { min-height: 120px; resize: none; }
+.rod { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+.rod label { position: relative; color: var(--tinta); place-items: center; padding: 14px; background: var(--bijela); border: 3px solid var(--tinta); border-radius: 6px; font-size: 20px; }
+.rod label:has(:checked) { background: var(--tinta); color: var(--bijela); }
+.rod label:has(:focus-visible) { outline: 3px solid var(--tinta); outline-offset: 3px; }
+.rod input { position: absolute; inset: 0; height: 100%; margin: 0; opacity: 0; }
 input.kod { font: 400 38px/1 Shrikhand; letter-spacing: .15em; text-transform: uppercase; }
 .glavno { background: var(--senf); color: var(--tinta); font-size: 21px; font-weight: 800; padding: 16px; border-radius: 6px; width: 100%; min-height: 58px; }
 .zacin { background: var(--bijela); color: var(--tinta); padding: 10px 14px; font-size: 18px; } .zacin strong { font: 400 30px/1.2 Shrikhand; display: block; overflow-wrap: anywhere; }
@@ -57,3 +62,4 @@ main.crta { max-width: 760px; gap: 8px; padding: 8px 16px calc(10px + env(safe-a
 .debljina input { flex: 1; min-width: 0; height: 38px; padding: 0; border: 0; background: none; accent-color: var(--senf); touch-action: none; }
 .crta .glavno { padding: 10px; min-height: 48px; }
 .autor { font-size: 20px; }
+dialog input[type=range] { width: 100%; height: 38px; padding: 0; border: 0; background: none; accent-color: var(--crvena); }

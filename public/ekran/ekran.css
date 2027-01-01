@@ -147,3 +147,12 @@ body[data-prikaz=galerija]:not(.lobi) main { grid-area: 1 / 1 / 4 / 2; padding: 
 body[data-prikaz=izlozba]:not(.lobi) main { padding-left: 16rem; }
 body[data-prikaz=galerija] header { min-height: 0; padding-top: 4.2rem; }
 body[data-prikaz=galerija] .natpis { font-size: 2.6rem; } body[data-prikaz=galerija] .runda { display: none; } body[data-prikaz=galerija] .broj { font-size: 3.4rem; }
+
+/* Lobi sa sedam igara; kafana igre Fajront je u /fajront/fajront.css */
+.lobi { padding-top: 2.6rem; }
+.lobi .ulaz { margin-top: 0; } .lobi .ulaz .gida { width: 10rem; } .lobi .ulaz h1 { font-size: 7.5rem; } .lobi .ulaz p { white-space: nowrap; font-size: 1.6rem; margin-top: .5rem; }
+.lobi .karta { padding: .7rem 1.4rem; } .lobi .karta img { width: 11rem; height: 11rem; } .lobi .karta .kod { font-size: 3rem; } .lobi .karta .adresa { font-size: 1.4rem; }
+.mod.fajront { grid-column: 1 / 4; background: #7a1420; }
+body[data-mod=fajront] :is(.milje, footer) { display: none; }
+body[data-mod=fajront] #kontrole { z-index: 3; }
+body[data-mod=fajront] .podnatpis { bottom: 6.5rem; }

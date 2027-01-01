@@ -1,34 +1,40 @@
 import { randomBytes, randomInt } from 'node:crypto';
 import { ocisti, promijesaj, imaKljuc } from './pomocno.js';
+import { KROJEVI, SESIRI, BOJE, kljucOdijela } from '../public/fajront/odijela.js';
 import zacini from './modovi/zacini.js';
 import majstor from './modovi/majstor.js';
 import selo from './modovi/selo.js';
 import sklepaj from './modovi/sklepaj.js';
 import uljez from './modovi/uljez.js';
 import kosamja from './modovi/kosamja.js';
+import fajront from './modovi/fajront.js';
 
-export const MODOVI = { sklepaj, uljez, kosamja, selo, zacini, majstor };
+export const MODOVI = { sklepaj, uljez, kosamja, selo, zacini, majstor, fajront };
 export const PAKETI = ['porodicno', 'odrasli'];
-export const NAJMANJE = 3;
+export const NAJMANJE = 3; // igra može tražiti više, poljem `najmanje`
 export const NAJVISE = 15; // toliko ima i avatara u public/zajednicko/likovi.js
+const NAJMANJE_ZA = Object.fromEntries(Object.entries(MODOVI).filter(([, m]) => m.najmanje).map(([id, m]) => [id, m.najmanje]));
 const SLOVA = 'ABCDEFGHJKLMNPRSTUVZ';
 const UPUTSTVO_S = 14;
 
 /** Telefon šalje smanjen JPEG kao base64. Vraća Buffer ili null. */
-export function procitajSliku(tekst) {
-  if (typeof tekst !== 'string' || tekst.length > 48000 || !/^[A-Za-z0-9+/]+={0,2}$/.test(tekst)) return null;
+export function procitajSliku(tekst, najvise = 48000) {
+  if (typeof tekst !== 'string' || tekst.length > najvise || !/^[A-Za-z0-9+/]+={0,2}$/.test(tekst)) return null;
   const b = Buffer.from(tekst, 'base64');
   return b.length > 100 && b[0] === 0xff && b[1] === 0xd8 && b[2] === 0xff && b.at(-2) === 0xff && b.at(-1) === 0xd9 ? b : null;
 }
 
 export class Soba {
-  constructor({ naPromjenu = () => {}, rnd = Math.random } = {}) {
+  constructor({ naPromjenu = () => {}, naUlazak = () => {}, naModelGlasa = () => {}, rnd = Math.random } = {}) {
     this.kod = Array.from({ length: 4 }, () => SLOVA[randomInt(SLOVA.length)]).join('');
     this.naPromjenu = naPromjenu;
+    this.naUlazak = naUlazak;
+    this.naModelGlasa = naModelGlasa;
+    this.modelGlasa = null; // da li imena igrača govori model; null ako ga na računaru nema
     this.rnd = rnd;
     this.igraci = [];
     this.arhiva = new Map(); // i izbačeni, da stari rezultati runde imaju ime
-    this.slike = new Map(); // profilne slike, samo u memoriji: nestaju kad se igra ugasi
+    this.slike = new Map(); // profilna slika i ista ta slika za 3D glavu, samo u memoriji: nestaju kad se igra ugasi
     this.faza = 'lobi';
     this.paket = 'porodicno';
     this.modId = null;
@@ -51,7 +57,7 @@ export class Soba {
   aktivni() { return this.igraci.filter((p) => p.veza && this.stanje?.ucesnici.includes(p.id)); }
 
   // --- ulazak i izlazak ---
-  udji({ kod, ime, token }) {
+  udji({ kod, ime, rod, token }) {
     if (token) {
       const stari = this.igraci.find((p) => p.token === token);
       if (stari) { stari.veza = true; this.naPromjenu(); return { igrac: stari }; }
@@ -60,26 +66,43 @@ export class Soba {
     if (String(kod ?? '').trim().toUpperCase() !== this.kod) return { greska: 'Taj kod ne postoji. Pogledaj kod na velikom ekranu.' };
     const cisto = ocisti(ime, 14);
     if (!cisto) return { greska: 'Upiši nadimak.' };
+    if (rod !== 'm' && rod !== 'z') return { greska: 'Izaberi muško ili žensko.' };
     if (this.igraci.some((p) => p.ime.toLocaleLowerCase('bs') === cisto.toLocaleLowerCase('bs'))) return { greska: 'Taj nadimak je zauzet. Izaberi drugi.' };
     if (this.igraci.length >= NAJVISE) return { greska: `Soba je puna (${NAJVISE} igrača).` };
     const crtez = Array.from({ length: NAJVISE }, (_, n) => n).find((n) => !this.igraci.some((p) => p.crtez === n));
-    const igrac = { id: `i${++this.brojac}`, token: randomBytes(16).toString('hex'), ime: cisto, crtez, izgled: crtez, bodovi: 0, pobjede: 0, veza: true };
+    const igrac = { id: `i${++this.brojac}`, token: randomBytes(16).toString('hex'), ime: cisto, rod, crtez, izgled: crtez, lik: crtez % 8, odijelo: this.slobodnoOdijelo(), bodovi: 0, pobjede: 0, veza: true };
     this.igraci.push(igrac);
     this.arhiva.set(igrac.id, igrac);
+    this.naUlazak(igrac);
     this.naPromjenu();
     return { igrac };
   }
 
+  nosiNeko(odijelo, osim) { return this.igraci.some((p) => p !== osim && kljucOdijela(p.odijelo) === kljucOdijela(odijelo)); }
+  slobodnoOdijelo() {
+    const sve = Object.keys(KROJEVI).flatMap((kroj) => Object.keys(SESIRI).flatMap((sesir) => Object.keys(BOJE).map((boja) => ({ kroj, sesir, boja }))));
+    return promijesaj(sve).find((o) => !this.nosiNeko(o));
+  }
+  /** Odijelo koje igrač nosi u kafani. Vraća tekst greške ili undefined. */
+  obuci(igrac, o) {
+    if (this.faza === 'igra' && this.stanje.ucesnici.includes(igrac.id) && !this.mod.presvlacenje?.(this)) return 'Igra je u toku. Možeš se presvući poslije nje.';
+    if (!o || ![[KROJEVI, o.kroj], [SESIRI, o.sesir], [BOJE, o.boja]].every(([izbor, k]) => typeof k === 'string' && imaKljuc(izbor, k))) return 'To odijelo ne postoji.';
+    const novo = { kroj: o.kroj, sesir: o.sesir, boja: o.boja };
+    if (this.nosiNeko(novo, igrac)) return 'Već neko nosi baš to. Promijeni šešir ili boju.';
+    igrac.odijelo = novo;
+    this.naPromjenu();
+  }
+
   /** Profilna slika igrača; null vraća crtež. Vraća tekst greške ili undefined. */
-  postaviSliku(igrac, tekst) {
-    if (this.faza === 'igra') return 'Igra je u toku. Sliku možeš promijeniti poslije nje.';
-    const slika = tekst === null ? null : procitajSliku(tekst);
-    if (tekst !== null && !slika) return 'Ta slika ne može. Probaj ponovo.';
+  postaviSliku(igrac, tekst, tekstGlave) {
+    if (this.faza === 'igra' && !this.mod.presvlacenje?.(this)) return 'Igra je u toku. Sliku možeš promijeniti poslije nje.';
+    const slika = tekst === null ? null : procitajSliku(tekst), glava = slika && procitajSliku(tekstGlave, 14000);
+    if (tekst !== null && !glava) return 'Ta slika ne može. Probaj ponovo.';
     this.slike.delete(igrac.izgled);
     igrac.izgled = igrac.crtez;
     if (slika) {
       igrac.izgled = randomBytes(12).toString('hex');
-      this.slike.set(igrac.izgled, slika);
+      this.slike.set(igrac.izgled, { slika, glava });
     }
     this.naPromjenu();
   }
@@ -108,16 +131,23 @@ export class Soba {
         if (this.faza === 'igra' || !PAKETI.includes(p.paket)) return;
         this.paket = p.paket;
         break;
+      case 'modelGlasa': // može i usred igre
+        if (this.modelGlasa === null || typeof p.ukljucen !== 'boolean' || p.ukljucen === this.modelGlasa) return;
+        this.modelGlasa = p.ukljucen;
+        this.naModelGlasa(p.ukljucen);
+        break;
       case 'pocni': {
         if (this.faza === 'igra' || typeof p.mod !== 'string' || !imaKljuc(MODOVI, p.mod)) return;
         const prisutni = this.igraci.filter((x) => x.veza);
-        if (prisutni.length < NAJMANJE) return `Treba bar ${NAJMANJE} igrača.`;
+        const treba = MODOVI[p.mod].najmanje ?? NAJMANJE;
+        if (prisutni.length < treba) return `Treba bar ${treba} igrača.`;
         this.igraci.forEach((x) => { x.bodovi = 0; });
         this.modId = p.mod;
         this.faza = 'igra';
-        this.stanje = { ucesnici: prisutni.map((x) => x.id), odozdo: p.odozdo === true };
+        this.stanje = { ucesnici: prisutni.map((x) => x.id), odozdo: p.odozdo === true, pokaziUloge: p.pokaziUloge === true, pokaziUbicu: p.pokaziUbicu === true };
         this.mod.pocni(this);
         this.naKorak('uputstvo', UPUTSTVO_S);
+        if (this.mod.bezUputstva) this.mod.istekloVrijeme(this);
         break;
       }
       case 'preskoci':
@@ -213,10 +243,10 @@ export class Soba {
   zajednicko() {
     const gotovi = this.faza === 'igra' && this.korak !== 'uputstvo' ? this.mod.gotovi(this) : [];
     return {
-      tip: 'stanje', faza: this.faza, mod: this.modId, korak: this.korak, paket: this.paket, pauza: this.pauza,
+      tip: 'stanje', faza: this.faza, mod: this.modId, korak: this.korak, paket: this.paket, modelGlasa: this.modelGlasa, pauza: this.pauza,
       preostalo: this.faza === 'igra' ? this.preostalo() : null, trajanje: this.trajanje,
-      domacin: this.domacin?.id ?? null, najmanje: NAJMANJE,
-      igraci: this.igraci.map((p) => ({ id: p.id, ime: p.ime, izgled: p.izgled, bodovi: p.bodovi, pobjede: p.pobjede, veza: p.veza, gotov: gotovi.includes(p.id) })),
+      domacin: this.domacin?.id ?? null, najmanje: NAJMANJE, najmanjeZa: NAJMANJE_ZA,
+      igraci: this.igraci.map((p) => ({ id: p.id, ime: p.ime, izgled: p.izgled, lik: p.lik, odijelo: p.odijelo, bodovi: p.bodovi, pobjede: p.pobjede, veza: p.veza, gotov: gotovi.includes(p.id) })),
     };
   }
   prikaz(igrac) {
@@ -226,6 +256,8 @@ export class Soba {
     if (this.korak === 'uputstvo') return { vrsta: 'uputstvo' };
     return igrac ? this.mod.prikazIgrac(this, igrac) : this.mod.prikazEkran(this);
   }
-  zaEkran() { return { ...this.zajednicko(), kod: this.kod, prikaz: this.prikaz(null) }; }
-  zaIgraca(p) { return { ...this.zajednicko(), ja: p.id, prikaz: this.prikaz(p) }; }
+  zaEkran() { return { ...this.zajednicko(), ...this.dodatno(null), kod: this.kod, prikaz: this.prikaz(null) }; }
+  /** Igra može dodati ili sakriti nešto i van prikaza, npr. preostalo vrijeme. */
+  dodatno(igrac) { return this.faza === 'igra' && this.korak !== 'uputstvo' ? this.mod.omotnica?.(this, igrac) : null; }
+  zaIgraca(p) { return { ...this.zajednicko(), ...this.dodatno(p), ja: p.id, prikaz: this.prikaz(p) }; }
 }

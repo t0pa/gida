@@ -5,6 +5,7 @@ export const MODOVI = {
   zacini: { ime: 'Začini!', kratko: 'Smisli foru sa tuđom riječju', koraci: ['Ubaci dvije riječi u lonac.', 'Odgovori na situaciju. U odgovor stavi riječ koju dobiješ.', 'Podijeli tri čvarka na tuđe odgovore. Smiju i svi na jedan.'], napomena: 'Riječ smiješ mijenjati po padežima. Zadnja runda nosi duplo.' },
   majstor: { ime: 'Majstor i šegrt', kratko: 'Jedan počne crtež, drugi ga završi', koraci: ['Majstor crta zadatak i odlazi na drugi posao.', 'Šegrt dovršava crtež, a ne zna šta je.', 'Svi osim majstora pogađaju šta je to trebalo biti.'], napomena: 'Svako je jednom majstor i jednom šegrt. Bez slova i brojeva na crtežu.' },
   selo: { ime: 'Selo priča', kratko: 'Glasaj ko bi to od vas uradio', koraci: ['Napiši svoja pitanja „Ko bi...“ ili ih prepusti Gidi. Pa glasajte za krivca.', 'Optuženi piše odbranu u jednoj rečenici.', 'Selo presuđuje: slobodan ili kriv.'], napomena: 'Oslobođen optuženi dobija 300. Ako je kriv, po 100 dobija svako ko ga je prijavio.' },
+  fajront: { ime: 'Fajront', kratko: 'Jedan od vas je đavo', koraci: ['Svako dobija tajnu ulogu: đavo, doktor, policajac ili civil.', 'Noću svi biraju na telefonu. Đavo ubija, doktor spašava, a policajac saznaje da li je neko đavo.', 'Danju pričate i glasate. Ko sam ima najviše glasova, ne dočeka veče.'], napomena: 'Ekipa pobjeđuje kad đavo umre. Đavo pobjeđuje kad ostane sa samo još jednim živim.' },
 };
 /** Igre bez broja rundi: domaćin ih završava, a bodovi ostaju. */
 export const BESKRAJNE = ['kosamja'];

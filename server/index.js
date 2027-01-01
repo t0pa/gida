@@ -6,11 +6,12 @@ import { fileURLToPath } from 'node:url';
 import { spawn } from 'node:child_process';
 import { WebSocketServer } from 'ws';
 import QRCode from 'qrcode';
-import { Soba } from './soba.js';
+import { Soba, MODOVI } from './soba.js';
+import { pokreniImena } from './imena.js';
 
 const JAVNO = resolve(fileURLToPath(new URL('../public', import.meta.url)));
-const TIPOVI = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript; charset=utf-8', '.css': 'text/css; charset=utf-8', '.svg': 'image/svg+xml', '.woff2': 'font/woff2', '.txt': 'text/plain; charset=utf-8' };
-const ZAGLAVLJA = { 'Content-Security-Policy': "default-src 'self'; connect-src 'self' ws:; img-src 'self' blob:; frame-ancestors 'none'", 'X-Content-Type-Options': 'nosniff', 'Cache-Control': 'no-cache' };
+const TIPOVI = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript; charset=utf-8', '.css': 'text/css; charset=utf-8', '.svg': 'image/svg+xml', '.woff2': 'font/woff2', '.jpg': 'image/jpeg', '.gz': 'application/octet-stream', '.mp3': 'audio/mpeg', '.wav': 'audio/wav', '.mp4': 'video/mp4', '.txt': 'text/plain; charset=utf-8' };
+const ZAGLAVLJA = { 'Content-Security-Policy': "default-src 'self'; script-src 'self' 'wasm-unsafe-eval'; connect-src 'self' ws:; img-src 'self' blob:; media-src 'self' blob:; frame-ancestors 'none'", 'X-Content-Type-Options': 'nosniff', 'Cache-Control': 'no-cache' };
 
 /** IPv4 adrese na kućnoj mreži, najvjerovatnija prva. */
 export function kucneAdrese(mreze = networkInterfaces()) {
@@ -25,7 +26,7 @@ export function kucneAdrese(mreze = networkInterfaces()) {
 
 const jeLokalna = (ip = '') => ip === '::1' || ip.replace('::ffff:', '').startsWith('127.');
 
-export async function pokreniServer({ port = 3000, pokusaja = 10 } = {}) {
+export async function pokreniServer({ port = 3000, pokusaja = 10, imena = null } = {}) {
   const veze = new Map(); // ws -> { uloga, igrac, lokalna }
   const adrese = kucneAdrese();
   if (!adrese.length) adrese.push('localhost');
@@ -49,7 +50,8 @@ export async function pokreniServer({ port = 3000, pokusaja = 10 } = {}) {
       }
     }
   };
-  const soba = new Soba({ naPromjenu: osvjezi });
+  const pripovjedac = imena ? pokreniImena({ ...imena, jeTu: (igrac) => soba.igraci.includes(igrac), naSnimke: (igrac, snimci) => { Object.assign(igrac, { snimci, snimciOd: Date.now() }); osvjezi(); }, naModel: (x) => { soba.modelGlasa = x; osvjezi(); } }) : null;
+  const soba = new Soba({ naPromjenu: osvjezi, naUlazak: (igrac) => pripovjedac?.trazi(igrac), naModelGlasa: (da) => { pripovjedac?.ukljuci(da); soba.igraci.forEach((x) => pripovjedac?.trazi(x)); } });
 
   const server = http.createServer(async (req, res) => {
     const kraj = (kod, tijelo, tip = 'text/plain; charset=utf-8') => { res.writeHead(kod, { ...ZAGLAVLJA, 'Content-Type': tip }); res.end(tijelo); };
@@ -57,14 +59,18 @@ export async function pokreniServer({ port = 3000, pokusaja = 10 } = {}) {
       if (req.method !== 'GET') return kraj(405, 'Samo GET.');
       const put = decodeURIComponent(new URL(req.url, 'http://x').pathname);
       if (put === '/qr.svg') return kraj(200, await QRCode.toString(`${adresa()}/?kod=${soba.kod}`, { type: 'svg', margin: 2, errorCorrectionLevel: 'M' }), TIPOVI['.svg']);
-      const oznaka = put.match(/^\/slika\/([0-9a-f]{24})\.jpg$/)?.[1];
+      const [, oznaka, zaGlavu] = put.match(/^\/slika\/([0-9a-f]{24})(-glava)?\.jpg$/) ?? [];
       if (oznaka && soba.slike.has(oznaka)) {
         res.writeHead(200, { ...ZAGLAVLJA, 'Content-Type': 'image/jpeg', 'Cache-Control': 'private, max-age=3600' }); // nova slika ima novu oznaku
-        return res.end(soba.slike.get(oznaka));
+        return res.end(soba.slike.get(oznaka)[zaGlavu ? 'glava' : 'slika']);
       }
+      if (pripovjedac?.datoteke.has(put)) return kraj(200, pripovjedac.datoteke.get(put), TIPOVI[extname(put)]);
       const datoteka = resolve(join(JAVNO, put === '/' ? 'telefon/index.html' : put === '/ekran' ? 'ekran/index.html' : put));
       if (!datoteka.startsWith(JAVNO + sep) || !TIPOVI[extname(datoteka)]) return kraj(404, 'Nema te stranice.');
-      kraj(200, await readFile(datoteka), TIPOVI[extname(datoteka)]);
+      const tijelo = await readFile(datoteka);
+      const spakovano = extname(datoteka) === '.gz' && { 'Content-Encoding': 'gzip' }; // preglednik ga sam raspakuje
+      res.writeHead(200, { ...ZAGLAVLJA, 'Content-Type': datoteka.endsWith('.wasm.gz') ? 'application/wasm' : TIPOVI[extname(datoteka)], ...spakovano });
+      res.end(tijelo);
     } catch { kraj(404, 'Nema te stranice.'); }
   });
 
@@ -100,7 +106,8 @@ export async function pokreniServer({ port = 3000, pokusaja = 10 } = {}) {
         if (!gazda) return;
         if (p.radnja === 'adresa') { izabrana = (izabrana + 1) % adrese.length; return osvjezi(); }
         greska = soba.upravljaj(p);
-      } else if (v.igrac && p.tip === 'slika') greska = soba.postaviSliku(v.igrac, p.slika);
+      } else if (v.igrac && p.tip === 'slika') greska = soba.postaviSliku(v.igrac, p.slika, p.glava);
+      else if (v.igrac && p.tip === 'obuci') greska = soba.obuci(v.igrac, p.odijelo);
       else if (v.igrac) greska = soba.primi(v.igrac, p);
       if (greska) posalji(ws, { tip: 'greska', tekst: greska });
     });
@@ -119,16 +126,28 @@ export async function pokreniServer({ port = 3000, pokusaja = 10 } = {}) {
   stvarniPort = server.address().port;
   return {
     soba, port: stvarniPort, adresa: adresa(),
-    zatvori: () => { clearInterval(puls); clearTimeout(soba.tajmer); for (const ws of veze.keys()) ws.terminate(); wss.close(); return new Promise((r) => server.close(r)); },
+    ugasiGlas: () => pripovjedac?.ugasi(),
+    zatvori: () => { pripovjedac?.ugasi(); clearInterval(puls); clearTimeout(soba.tajmer); for (const ws of veze.keys()) ws.terminate(); wss.close(); return new Promise((r) => server.close(r)); },
   };
 }
 
 if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {
-  const s = await pokreniServer({ port: Number(process.env.PORT) || 3000 });
+  const test = process.argv.findIndex((x) => /^--test(=|$)/.test(x));
+  const igra = test > 0 && (process.argv[test].split('=')[1] || process.argv[test + 1] || 'fajront');
+  if (igra && !Object.hasOwn(MODOVI, igra)) { console.error(`Nema igre „${igra}“. Izaberi: ${Object.keys(MODOVI).join(', ')}`); process.exit(1); }
+  const s = await pokreniServer({ port: Number(process.env.PORT) || 3000, imena: {} });
+  for (const x of ['SIGINT', 'SIGTERM', 'SIGHUP']) process.on(x, () => { s.ugasiGlas(); process.exit(); });
   const ekran = `http://localhost:${s.port}/ekran`;
+  const proba = igra ? (await import('./proba.js')).pokreniProbu(s, igra) : null;
   console.log(`\n  GIDA radi!\n\n  Veliki ekran:  ${ekran}\n  Telefoni:      ${s.adresa}\n  Kod sobe:      ${s.soba.kod}\n\n  Za gašenje zatvori ovaj prozor ili pritisni Ctrl+C.\n`);
-  if (process.argv.includes('--otvori')) {
-    if (process.platform === 'win32') spawn('cmd', ['/c', 'start', '', ekran], { stdio: 'ignore', detached: true }).unref();
-    else spawn(process.platform === 'darwin' ? 'open' : 'xdg-open', [ekran], { stdio: 'ignore', detached: true }).on('error', () => {}).unref();
+  for (const [id, m] of Object.entries(MODOVI)) {
+    const g = m.glas?.();
+    if (g?.fale.length) console.log(`  Pripovjedač (${id}): fali ${g.fale.length} od ${Object.keys(m.replike).length} snimaka u public/${id}/glas/\n${g.fale.map((r) => `    ${`${r}.mp3`.padEnd(22)}${m.replike[r]}`).join('\n')}\n`);
+    if (g?.neispravne.length) console.log(`  Ne znam šta je ovo u public/${id}/glas/: ${g.neispravne.join(', ')}\n`);
   }
+  const otvori = (url) => {
+    if (process.platform === 'win32') spawn('cmd', ['/c', 'start', '', url.replaceAll('&', '^&')], { stdio: 'ignore', detached: true }).unref();
+    else spawn(process.platform === 'darwin' ? 'open' : 'xdg-open', [url], { stdio: 'ignore', detached: true }).on('error', () => {}).unref();
+  };
+  if (proba) { console.log(`  Proba, igrač:  ${proba}\n`); otvori(proba); } else if (process.argv.includes('--otvori')) otvori(ekran);
 }

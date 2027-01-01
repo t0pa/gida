@@ -6,6 +6,7 @@
   "type": "module",
   "scripts": {
     "start": "node server/index.js",
+    "proba": "node server/index.js --test",
     "test": "node --test test/"
   },
   "engines": {

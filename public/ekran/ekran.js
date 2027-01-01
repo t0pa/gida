@@ -3,11 +3,12 @@ import { veza } from '/zajednicko/veza.js';
 import { lik, gida, milje } from '/zajednicko/likovi.js';
 import { MODOVI, PAKETI, BESKRAJNE } from '/zajednicko/modovi.js';
 import { odigraj, figura } from '/zajednicko/crtez.js';
+import { fajront } from '/fajront/prikazi.js';
 import * as zvuk from '/zajednicko/zvuk.js';
 
 const $ = (id) => document.getElementById(id);
 let s = null, kljuc = '', stariKorak = '', brojIgraca = 0, tiho = false, dubina = 0;
-const casovnik = sat((n) => { if (s?.faza === 'igra' && s.korak !== 'uputstvo' && n <= 5 && n > 0) zvuk.pusti('otkucaj'); });
+const casovnik = sat((n) => { if (s?.faza === 'igra' && !['uputstvo', 'smrt', 'otkrice'].includes(s.korak) && n <= 5 && n > 0) zvuk.pusti('otkucaj'); });
 const upravljaj = (radnja, o = {}) => ws.posalji({ tip: 'upravljaj', radnja, ...o });
 addEventListener('pointerdown', zvuk.probudi);
 addEventListener('keydown', zvuk.probudi);
@@ -24,6 +25,13 @@ function pitajSmjer() {
   d.replaceChildren(h('p', {}, 'Odakle se crta?'), h('div', {}, h('button', { onclick: pocni(false) }, 'Od glave prema dolje'), h('button', { onclick: pocni(true) }, 'Od nogu prema gore'), h('button', { onclick: () => d.close() }, 'Odustani')));
   d.showModal();
 }
+function pitajUloge() {
+  const d = $('potvrda');
+  const pitaj = (pitanje, da, ne, dalje) => d.replaceChildren(h('p', {}, pitanje), h('div', {}, h('button', { onclick: () => dalje(true) }, da), h('button', { onclick: () => dalje(false) }, ne), h('button', { onclick: () => d.close() }, 'Odustani')));
+  pitaj('Kad neko umre, vidi li se koja je to uloga?', 'Pokaži ulogu', 'Ostaje tajna', (pokaziUloge) => pitaj('Kad đavo noću ubije, vidi li žrtva ko je to bio?', 'Vidi mu lice', 'Vidi samo crnu sjenu', (pokaziUbicu) => { d.close(); upravljaj('pocni', { mod: 'fajront', pokaziUloge, pokaziUbicu }); }));
+  d.showModal();
+}
+const PITAJ = { sklepaj: pitajSmjer, fajront: pitajUloge };
 /** Likovi stanu u jedan red do osam, a poslije u dva; CSS iz ovoga računa širinu. */
 function galerija(likovi, ...djeca) {
   const e = h(`div.galerija${likovi.length > 8 ? '.puno' : ''}`, {}, ...djeca);
@@ -35,11 +43,11 @@ const lice = (n) => h('div.lik', { svg: lik(n) });
 const gusto = (n) => (n > 12 ? '.puno.krcato' : n > 6 ? '.puno' : '');
 const PRIKAZI = {
   lobi() {
-    const dosta = s.igraci.filter((p) => p.veza).length >= s.najmanje;
+    const n = s.igraci.filter((p) => p.veza).length, dosta = n >= s.najmanje, fali = (id) => n < (s.najmanjeZa[id] ?? s.najmanje);
     return [
       h('div.ulaz', {}, h('div.gida', { svg: gida }), h('div', {}, h('h1', {}, 'Gida'), h('p', {}, 'Igra za ekipu, dnevnu sobu i pun sto.')),
         h('div.karta', {}, h('img', { src: `/qr.svg?a=${encodeURIComponent(s.adresa)}`, alt: 'QR kod za ulazak' }), h('div.kod', {}, s.kod), h('div.adresa', {}, s.adresa.replace('http://', '')))),
-      s.kontrola ? h('div.izbor', {}, Object.entries(MODOVI).map(([id, m]) => h(`button.mod.${id}`, { disabled: !dosta, onclick: () => (id === 'sklepaj' ? pitajSmjer() : upravljaj('pocni', { mod: id })) }, h('span.natpis', {}, m.ime), m.kratko)),
+      s.kontrola ? h('div.izbor', {}, Object.entries(MODOVI).map(([id, m]) => h(`button.mod.${id}`, { disabled: fali(id), onclick: () => (PITAJ[id] ? PITAJ[id]() : upravljaj('pocni', { mod: id })) }, h('span.natpis', {}, m.ime), dosta && fali(id) ? `Treba bar ${s.najmanjeZa[id]} igrača` : m.kratko)),
         h('div.paketi', { role: 'group', 'aria-label': 'Paket pitanja' }, Object.entries(PAKETI).map(([id, ime]) => h('button', { 'aria-pressed': String(s.paket === id), onclick: () => upravljaj('paket', { paket: id }) }, ime)))) : null,
       !dosta && h('p', {}, `Skeniraj kod telefonom. Treba bar ${s.najmanje} igrača.`),
     ];
@@ -86,12 +94,13 @@ function nacrtaj() {
   const d = lobi ? 2 : 1;
   if (d !== dubina) { dubina = d; $('milje').innerHTML = milje(d); }
 
-  $('vrh').replaceChildren(...(s.faza === 'igra' ? [h('div', {}, h('div.natpis', {}, MODOVI[s.mod].ime), p.pogodilo !== undefined ? h('div.runda', {}, `Pogodilo: ${p.pogodilo} od ${p.ukupno}`) : p.runda ? h('div.runda', {}, `Runda ${p.runda} od ${p.rundi}`) : p.redni ? h('div.runda', {}, `Crtež ${p.redni} od ${p.ukupno}`) : ''), h('div.broj', { 'data-sat': true, role: 'timer', 'aria-live': 'off' })] : [h('div'), h('div')]));
+  $('vrh').replaceChildren(...(s.faza === 'igra' ? [h('div', {}, h('div.natpis', {}, MODOVI[s.mod].ime), p.pogodilo !== undefined ? h('div.runda', {}, `Pogodilo: ${p.pogodilo} od ${p.ukupno}`) : p.runda ? h('div.runda', {}, `Runda ${p.runda} od ${p.rundi}`) : p.redni ? h('div.runda', {}, `Crtež ${p.redni} od ${p.ukupno}`) : p.dan ? h('div.runda', {}, `${p.dan}. dan`) : ''), h('div.broj', { 'data-sat': true, role: 'timer', 'aria-live': 'off' })] : [h('div'), h('div')]));
 
+  const kafana = s.faza === 'igra' && s.mod === 'fajront' && fajront(s, { posalji: () => {}, javi, proteklo: () => (s.trajanje - casovnik.preostalo()) / 1000 });
   const novi = JSON.stringify([p, lobi && [s.igraci.map((x) => x.veza), s.paket, s.adresa, s.kontrola], s.pauza]);
   if (novi !== kljuc) {
     kljuc = novi;
-    $('scena').replaceChildren(...PRIKAZI[p.vrsta](p).filter(Boolean), ...(s.pauza ? [h('div.zavjesa', {}, 'Pauza')] : []));
+    $('scena').replaceChildren(...(kafana ? kafana() : PRIKAZI[p.vrsta](p)).filter(Boolean), ...(s.pauza ? [h('div.zavjesa', {}, 'Pauza')] : []));
     const platno = $('scena').querySelector('.crtez canvas');
     if (platno) odigraj(platno, p.potezi, p.vrsta === 'pogadjanje' ? 2800 : 0);
   }
@@ -107,6 +116,7 @@ function nacrtaj() {
     s.faza === 'igra' && BESKRAJNE.includes(s.mod) && h('button', { onclick: () => pitaj('Završiti igru za sve? Bodovi ostaju.', 'Završi', () => upravljaj('zavrsi')) }, 'Završi igru'),
     s.faza === 'igra' && !BESKRAJNE.includes(s.mod) && h('button', { onclick: () => pitaj('Prekinuti ovu igru? Bodovi se gube.', 'Prekini', () => upravljaj('lobi')) }, 'Prekini igru'),
     s.faza === 'kraj' && h('button', { onclick: () => upravljaj('lobi') }, 'Izaberi novu igru'),
+    s.modelGlasa !== null && (lobi || s.mod === 'fajront') && h('button', { onclick: () => upravljaj('modelGlasa', { ukljucen: !s.modelGlasa }) }, s.modelGlasa ? 'Isključi model glasa' : 'Uključi model glasa'),
     lobi && s.viseAdresa && h('button', { onclick: () => upravljaj('adresa') }, 'Kod ne radi? Druga adresa'),
   ] : []).filter(Boolean), h('button', { onclick: () => { tiho = !zvuk.prebaci(); nacrtaj(); } }, tiho ? 'Uključi zvuk' : 'Isključi zvuk'));
 }
@@ -122,7 +132,7 @@ const ws = veza({
     if (m.igraci.length > brojIgraca) zvuk.pusti('ulaz');
     brojIgraca = m.igraci.length;
     const korak = `${m.faza}/${m.korak}`;
-    if (korak !== stariKorak) zvuk.pusti(m.faza === 'kraj' ? 'kraj' : ['rezultat', 'otkrivanje', 'ishod', 'odbrana', 'izlozba'].includes(m.korak) ? 'otkrivanje' : 'faza');
+    if (korak !== stariKorak) zvuk.pusti(m.faza === 'kraj' ? 'kraj' : ['rezultat', 'otkrivanje', 'ishod', 'odbrana', 'izlozba', 'jutro', 'otkrice', 'pobjeda'].includes(m.korak) ? 'otkrivanje' : 'faza');
     stariKorak = korak;
     nacrtaj();
   },

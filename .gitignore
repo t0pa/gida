@@ -2,8 +2,13 @@ node_modules/
 *.log
 .env
 .env.*
-.claude/
+.claude/*
+!.claude/skills/
 .vscode/
 .idea/
 .DS_Store
 Thumbs.db
+.imena/
+__pycache__/
+.venv
+/glas

@@ -1,4 +1,4 @@
-// Zvuci se prave uživo; nema snimaka.
+// Zvuci velikog ekrana. Prave se uživo; snimci pripovjedača su u glas.js.
 let k, ukljucen = true;
 export const probudi = () => { k ??= new AudioContext(); k.resume(); };
 export const prebaci = () => (ukljucen = !ukljucen);

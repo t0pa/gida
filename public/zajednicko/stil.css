@@ -16,6 +16,7 @@ body[data-mod=uljez] { --zid: #43215e; }
 body[data-mod=kosamja] { --zid: #9c2470; }
 body[data-mod=majstor] { --zid: var(--plava); }
 body[data-mod=selo] { --zid: var(--zelena); }
+body[data-mod=fajront] { --zid: #120b0d; --senf: #ecd3c8; }
 h1, h2, .natpis { font-family: Shrikhand, serif; font-weight: 400; line-height: 1.12; text-wrap: balance; }
 button, input, textarea { font: inherit; color: inherit; }
 button { cursor: pointer; border: 0; }

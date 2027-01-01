@@ -36,8 +36,39 @@ Bez `pokreni.bat`: `npm install`, zatim `npm start`.
 | Začini! | Odgovori na situaciju i ubaci tuđu riječ. Najbolje fore dobijaju čvarke. |
 | Majstor i šegrt | Jedan počne crtež i ode, drugi ga završi, a ne zna šta je. Ostali pogađaju. |
 | Selo priča | Sami pišete pitanja (ili ih daje Gida) i glasate ko bi to od vas uradio. Optuženi se brani, selo presuđuje. |
+| Fajront | Jedan od vas je đavo, jedan doktor, jedan policajac, a ostali su civili. Noću đavo ubija, doktor spašava, policajac provjerava. Danju pričate i glasate. Traži bar četiri igrača. |
 
 Paketi pitanja: **Porodični** i **18+**. Pitanja se ne ponavljaju dok ne potrošite cijeli paket ili ne ugasite igru.
+
+## Probaj Fajront sam
+
+`npm install`, pa `node server/index.js --test fajront`. U pregledniku se otvori jedan igrač, a ostale igra računar. Isto radi za svaku igru, ali računar zna igrati samo Fajront.
+
+## Pripovjedač u Fajrontu
+
+Radi odmah, bez podešavanja. Njegove replike su snimljene i dolaze uz igru, a imena igrača izgovara robot.
+
+Ako hoćeš da i imena govori pravim glasom, treba ti model glasa (oko 3 GB). **Nije u gitu**, nego ga staviš u folder igre:
+
+```
+gida/
+  glas/          model glasa, git ga ne vidi
+    narrator_combo.pt
+    model/       config.json, model.safetensors, audio_tokenizer/ ...
+  .venv/         Python okruženje, git ga ne vidi
+```
+
+Okruženje se napravi jednom, u folderu igre, sa [Pythonom](https://www.python.org) 3.12:
+
+```
+python -m venv .venv
+.venv/bin/python -m pip install torch==2.8.0 torchaudio==2.8.0 --index-url https://download.pytorch.org/whl/cpu
+.venv/bin/python -m pip install omnivoice==0.2.1
+```
+
+Na Windowsu umjesto `.venv/bin/python` piši `.venv\Scripts\python`. Na Macu izostavi `--index-url` i adresu.
+
+Igra sama nađe oba foldera, i pri pokretanju piše ko izgovara imena. Domaćin može model isključiti i uključiti dugmetom „Isključi model glasa“, na TV-u ili na telefonu, prije igre i usred Fajronta. Kad je isključen, imena govori robot. Grafička kartica ne treba. Novo ime se pravi oko 20 sekundi na jačem procesoru, a poslije se pamti u folderu `.imena/`.
 
 ## Telefon ne može da otvori igru?
 
