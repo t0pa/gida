@@ -1,7 +1,7 @@
 import { h, sat, cvaraka } from '/zajednicko/dom.js';
 import { veza } from '/zajednicko/veza.js';
 import { lik, gida } from '/zajednicko/likovi.js';
-import { MODOVI, PAKETI, BESKRAJNE } from '/zajednicko/modovi.js';
+import { MODOVI, PAKETI, BESKRAJNE, TEZINE, opisTezina } from '/zajednicko/modovi.js';
 import { BOJE_OLOVKE, GUMICA, NAJVISE_POTEZA, NAJVISE_KANTI, pripremi, potez, figura, uzmiRub, pokaziRub } from '/zajednicko/crtez.js';
 import { fajront } from '/fajront/prikazi.js';
 import { garderoba } from '/fajront/garderoba.js';
@@ -293,6 +293,9 @@ const PRIKAZI = {
     p.spreman ? h('p', {}, 'Zabilježeno. Glasamo kad svi budu spremni.') : h('button.glavno', { onclick: () => posalji({ tip: 'spreman' }) }, 'Možemo glasati')],
   pogodiRijec: (p) => [h('h2', {}, p.uhvacen ? 'Uhvaćen si! Imaš još jednu šansu.' : 'Izvukao si se! Možeš uzeti sve.'), h('p', {}, 'Koju riječ su svi imali? Imaš jedan pokušaj, a pogodak nosi sve bodove runde.'), h('p', {}, 'Tvoj trag: ', h('strong', {}, p.trag)), forma((f) => posalji({ tip: 'rijec', tekst: f.get('t') }), h('input', { name: 't', maxLength: 30, required: true, autocomplete: 'off', 'aria-label': 'Tajna riječ' }), dugme('To je ta riječ'))],
   smisli: (p) => [h('h2', {}, `Ko će biti ${p.za}?`), h('p', {}, 'Upiši poznatu osobu, lika ili nekog koga cijela ekipa zna.'), forma((f) => posalji({ tip: 'lik', tekst: f.get('t') }), h('input', { name: 't', maxLength: 40, required: true, autocomplete: 'off', 'aria-label': 'Ime lika ili osobe' }), dugme('Zalijepi na čelo'))],
+  upisiTemu: () => [h('h2', {}, 'Koja je tvoja tema?'), h('p', {}, 'Nešto što dobro znaš: film, serija, predmet, sport, historija... Dobićeš 20 pitanja o tome.'), forma((f) => posalji({ tip: 'tema', tekst: f.get('t'), tezine: f.getAll('tezina') }), h('input', { name: 't', maxLength: 50, required: true, autocomplete: 'off', placeholder: 'Npr. Geografija Balkana', 'aria-label': 'Tema' }), h('fieldset', {}, h('legend', {}, 'Kakva pitanja želiš?'), h('div.rod.tezine', {}, Object.entries(TEZINE).map(([v, t]) => h('label', {}, h('input', { type: 'checkbox', name: 'tezina', value: v, checked: true }), t))), h('p', {}, 'Možeš izabrati više težina. Pitanja se dijele jednako.')), dugme('To je moja tema'))],
+  vodi: (p) => [h('p', {}, `Na redu: ${p.ime}`), h('h2', {}, p.rezerva ? 'Opšte znanje' : p.tema), !p.rezerva && h('p', {}, `Izbor: ${opisTezina(p.tezine)}`), h('p', {}, p.spremno ? 'Čitaj pitanja naglas i ocjenjuj odgovore. Sat kreće kad pritisneš dugme.' : 'Claude piše pitanja. Obično traje do pola minute.'), h('button.glavno', { disabled: !p.spremno, onclick: () => posalji({ tip: 'kreni', runda: p.runda }) }, p.spremno ? 'Kreni' : 'Pišem pitanja...')],
+  ocijeni: (p) => { const ocjena = (tacno) => () => posalji({ tip: 'ocjena', tacno, redni: p.redni }); return [h('p', {}, `${p.broj}. od ${p.od}, tačno: ${p.tacno}`), h('h2.citaj', {}, p.pitanje), h('div.zacin.tacan', {}, p.odgovor), h('div.ocjena', {}, h('button.ne', { onclick: ocjena(false) }, 'Netačno'), h('button.da', { onclick: ocjena(true) }, 'Tačno'))]; },
   pitaj: (p) => [h('div.papiric', {}, '?'), h('h2', {}, 'Ko si ti?'), h('p.autor', {}, 'Lika ti je dao igrač: ', h('strong', {}, p.autor)), h('p', {}, 'Pitaj ekipu pitanja na koja mogu reći da ili ne. Pogađaj naglas.'), h('button.glavno', { onclick: () => posalji({ tip: 'dalje', redni: p.redni }) }, 'Dalje, za sad ne znam')],
   znam: (p) => [h('p', {}, `${p.ime} je:`), h('div.papiric', {}, p.lik), h('p', {}, p.mojLik ? 'Ovo je tvoj lik. Potvrdi kad padne tačan odgovor.' : `Odgovaraj samo sa da ili ne. Lika smislio igrač: ${p.autor}`), p.potvrda && h('button.glavno', { onclick: () => posalji({ tip: 'pogodak', redni: p.redni }) }, 'Pogođeno!')],
   napisiPitanja: (p) => [h('h2', {}, 'Ko bi od vas...?'), h('p', {}, 'Napiši pitanje na koje je odgovor neko iz ekipe. Ne mora, praznine popunjava Gida.'), forma((f) => posalji({ tip: 'pitanja', pitanja: f.getAll('t') }), ...Array.from({ length: p.koliko }, (_, i) => h('label', {}, p.koliko > 1 ? `${i + 1}. pitanje` : 'Tvoje pitanje', h('textarea.nisko', { name: 't', maxLength: 100, placeholder: 'Ko bi...' }))), dugme('Predaj'))],
@@ -307,7 +310,7 @@ const PRIKAZI = {
     return [h('h2', {}, !r ? 'Igra je završena' : r.prvi ? 'Pobjeda je tvoja!' : `${mjesto}. mjesto`), r && h('div.bodovi', {}, String(r.bodovi)), r?.lik && h('p', {}, 'Tvoj lik: ', h('strong', {}, r.lik)), s.domacin === s.ja ? h('button.glavno', { onclick: () => upravljaj('lobi') }, 'Izaberi novu igru') : h('p', {}, 'Domaćin bira šta se igra dalje.')];
   },
 };
-const SREDINA = ['pitaj', 'znam', 'tajna', 'uputstvo', 'cekaj', 'ishod', 'kraj'];
+const SREDINA = ['vodi', 'pitaj', 'znam', 'tajna', 'uputstvo', 'cekaj', 'ishod', 'kraj'];
 
 function meni() {
   const d = $('meni');

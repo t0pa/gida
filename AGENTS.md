@@ -16,6 +16,7 @@ Each line says what is on a page and what is not. Working on one game means this
   - [majstor](docs/games/majstor.md): "Majstor i šegrt": one starts a drawing, another finishes it, the rest guess.
   - [selo](docs/games/selo.md): "Selo priča": vote who would do it, hear the defence, pass judgement.
   - [fajront](docs/games/fajront.md): "Fajront": hidden roles, a killing every night and a vote every day. Excludes "Uljez".
+  - [dvadeset](docs/games/dvadeset.md): "20 u 2": a model writes questions about a player's topic, and the host judges the spoken answers.
 - [content](docs/content.md): Questions, words, topics and the two packs. Excludes text on buttons and instructions, which is on screens and games.
 - [drawing](docs/drawing.md): Paper, strokes, tools and replaying a drawing. Excludes who draws what, which is on the game's page.
 - [screens](docs/screens.md): How the big screen and the phones draw what the server sends, their look and sound. Excludes what a game sends.
@@ -65,6 +66,7 @@ every change ─> prikazEkran for the TV, prikazIgrac for each phone ─> PRIKAZ
 | `server/crtez.js` | Checking strokes |
 | `server/proba.js` | The test mode: computer players, only loaded with `--test` |
 | `server/imena.js` | Recordings of players' names, from the voice program or the robot |
+| `server/pitanja.js` | Asking Claude for questions about a topic |
 | `server/robot.js` | The robot voice |
 | `server/pomocno.js` | Shuffling, cleaning text, safe key lookup |
 | `public/ekran/` | The big screen |

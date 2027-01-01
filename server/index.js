@@ -8,6 +8,7 @@ import { WebSocketServer } from 'ws';
 import QRCode from 'qrcode';
 import { Soba, MODOVI } from './soba.js';
 import { pokreniImena } from './imena.js';
+import { napraviPisca } from './pitanja.js';
 
 const JAVNO = resolve(fileURLToPath(new URL('../public', import.meta.url)));
 const TIPOVI = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript; charset=utf-8', '.css': 'text/css; charset=utf-8', '.svg': 'image/svg+xml', '.woff2': 'font/woff2', '.jpg': 'image/jpeg', '.gz': 'application/octet-stream', '.mp3': 'audio/mpeg', '.wav': 'audio/wav', '.mp4': 'video/mp4', '.txt': 'text/plain; charset=utf-8' };
@@ -26,7 +27,7 @@ export function kucneAdrese(mreze = networkInterfaces()) {
 
 const jeLokalna = (ip = '') => ip === '::1' || ip.replace('::ffff:', '').startsWith('127.');
 
-export async function pokreniServer({ port = 3000, pokusaja = 10, imena = null } = {}) {
+export async function pokreniServer({ port = 3000, pokusaja = 10, imena = null, pisiPitanja = null } = {}) {
   const veze = new Map(); // ws -> { uloga, igrac, lokalna }
   const adrese = kucneAdrese();
   if (!adrese.length) adrese.push('localhost');
@@ -53,7 +54,7 @@ export async function pokreniServer({ port = 3000, pokusaja = 10, imena = null }
     }
   };
   const pripovjedac = imena ? pokreniImena({ ...imena, jeTu: (igrac) => soba.igraci.includes(igrac), naSnimke: (igrac, snimci) => { Object.assign(igrac, { snimci, snimciOd: Date.now() }); osvjezi(); }, naModel: (x) => { soba.modelGlasa = x; osvjezi(); } }) : null;
-  const soba = new Soba({ naPromjenu: osvjezi, naUlazak: (igrac) => pripovjedac?.trazi(igrac), naModelGlasa: (da) => { pripovjedac?.ukljuci(da); soba.igraci.forEach((x) => pripovjedac?.trazi(x)); } });
+  const soba = new Soba({ pisiPitanja, naPromjenu: osvjezi, naUlazak: (igrac) => pripovjedac?.trazi(igrac), naModelGlasa: (da) => { pripovjedac?.ukljuci(da); soba.igraci.forEach((x) => pripovjedac?.trazi(x)); } });
 
   const server = http.createServer(async (req, res) => {
     const kraj = (kod, tijelo, tip = 'text/plain; charset=utf-8') => { res.writeHead(kod, { ...ZAGLAVLJA, 'Content-Type': tip }); res.end(tijelo); };
@@ -137,7 +138,7 @@ if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.ur
   const test = process.argv.findIndex((x) => /^--test(=|$)/.test(x));
   const igra = test > 0 && (process.argv[test].split('=')[1] || process.argv[test + 1] || 'fajront');
   if (igra && !Object.hasOwn(MODOVI, igra)) { console.error(`Nema igre „${igra}“. Izaberi: ${Object.keys(MODOVI).join(', ')}`); process.exit(1); }
-  const s = await pokreniServer({ port: Number(process.env.PORT) || 3000, imena: {} });
+  const s = await pokreniServer({ port: Number(process.env.PORT) || 3000, imena: {}, pisiPitanja: napraviPisca() });
   for (const x of ['SIGINT', 'SIGTERM', 'SIGHUP']) process.on(x, () => { s.ugasiGlas(); process.exit(); });
   const ekran = `http://localhost:${s.port}/ekran`;
   const proba = igra ? (await import('./proba.js')).pokreniProbu(s, igra) : null;

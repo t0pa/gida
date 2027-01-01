@@ -620,3 +620,88 @@ test('fajront: pripovjedač kaže ime mrtvog, a skidaju se sva imena, da se ne v
   presudi(ig[2]);
   assert.equal(s.zaEkran().glas.put, '/presuda.mp3');
 });
+
+const kviz = (t, n) => {
+  const x = soba(n), narudzbe = [];
+  t.after(() => clearTimeout(x.s.tajmer));
+  x.s.pisiPitanja = (tema, paket, tezine, treba) => new Promise((ok, ne) => narudzbe.push({ tema, tezine, treba, ok: () => ok(Array.from({ length: 20 }, (_, i) => ({ pitanje: `${tema} P${i}`, odgovor: `TAJNA${i}` }))), ne }));
+  x.s.upravljaj({ radnja: 'pocni', mod: 'dvadeset' });
+  x.s.dalje();
+  return { ...x, narudzbe, mir: () => new Promise((r) => setTimeout(r, 1)) };
+};
+test('20 u 2: odgovor vidi samo domaćin, on ocjenjuje, a tačan nosi bod', async (t) => {
+  const { s, ig, narudzbe, mir } = kviz(t, 4), [d, a, b, c] = ig;
+  assert.equal(s.zaIgraca(d).prikaz.vrsta, 'cekaj'); // domaćin vodi i nema temu
+  s.primi(d, { tip: 'tema', tekst: 'Moja', tezine: ['srednja'] });
+  assert.match(s.primi(a, { tip: 'tema', tekst: ' ', tezine: ['srednja'] }), /Upiši/);
+  s.primi(a, { tip: 'tema', tekst: 'Fudbal', tezine: ['srednja'] });
+  assert.match(s.primi(b, { tip: 'tema', tekst: 'fudbal', tezine: ['srednja'] }), /već neko/);
+  s.primi(b, { tip: 'tema', tekst: 'Film', tezine: ['srednja'] });
+  narudzbe[1].ok(); await mir();
+  s.primi(c, { tip: 'tema', tekst: 'Rim', tezine: ['srednja'] });
+  assert.deepEqual(narudzbe.map((x) => x.tema), ['Fudbal', 'Film', 'Rim']);
+  assert.equal(s.korak, 'najava');
+  assert.equal(s.stanje.naRedu, b.id); // čija su pitanja gotova, ide prvi
+  s.primi(a, { tip: 'kreni', runda: 1 });
+  assert.equal(s.korak, 'najava');
+  s.primi(d, { tip: 'kreni', runda: 1 });
+  assert.deepEqual([s.korak, s.trajanje], ['pitanja', 120000]);
+  assert.equal(s.zaIgraca(d).prikaz.odgovor, 'TAJNA0');
+  for (const v of [s.zaEkran(), s.zaIgraca(a), s.zaIgraca(b), s.zaIgraca(c)]) assert.ok(!JSON.stringify(v).includes('TAJNA'));
+  assert.ok(!/P1|TAJNA1/.test(JSON.stringify([s.zaEkran(), s.zaIgraca(d)]))); // ni sljedeće pitanje se ne šalje unaprijed
+  for (const p of [b, a]) s.primi(p, { tip: 'ocjena', redni: 0, tacno: true });
+  s.primi(d, { tip: 'ocjena', redni: 0, tacno: 'da' });
+  assert.equal(s.stanje.ocjene.length, 0);
+  s.primi(d, { tip: 'ocjena', redni: 0, tacno: true });
+  s.primi(d, { tip: 'ocjena', redni: 0, tacno: true }); // dvostruki dodir
+  assert.equal(s.stanje.ocjene.length, 1);
+  for (let i = 1; i < 20; i++) s.primi(d, { tip: 'ocjena', redni: i, tacno: i < 12 });
+  assert.equal(s.korak, 'rezultat');
+  assert.deepEqual([b.bodovi, a.bodovi, d.bodovi], [12, 0, 0]);
+  assert.equal(s.zaEkran().prikaz.pitanja[19].odgovor, 'TAJNA19');
+});
+test('20 u 2: kad pitanja ne uspiju ili teme nema, pita se opšte znanje', async (t) => {
+  const { s, ig, narudzbe, mir } = kviz(t, 3);
+  s.primi(ig[1], { tip: 'tema', tekst: 'Rim', tezine: ['srednja'] });
+  s.dalje(); // drugi nije stigao upisati temu
+  assert.equal(narudzbe.length, 1);
+  assert.equal(s.stanje.naRedu, ig[2].id);
+  s.primi(ig[0], { tip: 'kreni', runda: 1 });
+  assert.equal(s.stanje.pitanja.length, 20);
+  s.dalje(); s.dalje();
+  assert.equal(s.zaIgraca(ig[0]).prikaz.spremno, false);
+  s.primi(ig[0], { tip: 'kreni', runda: 2 }); // još se pišu
+  assert.equal(s.korak, 'najava');
+  narudzbe[0].ne(new Error('nema mreže')); await mir();
+  assert.equal(s.zaIgraca(ig[0]).prikaz.rezerva, true);
+  s.primi(ig[0], { tip: 'kreni', runda: 2 });
+  assert.equal(s.zaEkran().prikaz.tema, 'Opšte znanje');
+  s.dalje(); s.dalje();
+  assert.equal(s.faza, 'kraj');
+});
+test('20 u 2: domaćin ode, igrač na redu izbačen, igra prekinuta', async (t) => {
+  const { s, ig, narudzbe, mir } = kviz(t, 4), [d, a, b, c] = ig;
+  [a, b, c].forEach((p, i) => s.primi(p, { tip: 'tema', tekst: `T${i}`, tezine: ['srednja'] }));
+  narudzbe.forEach((x) => x.ok()); await mir();
+  s.dalje();
+  const prvi = s.igrac(s.stanje.naRedu);
+  s.prekid(prvi); // zaključan telefon ne prekida rundu
+  assert.equal(s.korak, 'pitanja');
+  s.prekid(d);
+  const vode = [a, b, c].filter((p) => s.zaIgraca(p).prikaz.vrsta === 'ocijeni');
+  assert.equal(vode.length, 1);
+  assert.notEqual(vode[0], prvi);
+  s.izbaci(prvi.id);
+  assert.equal(s.korak, 'najava');
+  assert.notEqual(s.stanje.naRedu, prvi.id);
+  assert.equal(narudzbe[0].treba(), prvi !== a);
+  s.upravljaj({ radnja: 'lobi' });
+  assert.ok(narudzbe.every((x) => !x.treba()));
+});
+test('20 u 2: igrač bira jednu ili više težina', (t) => {
+  const { s, ig, narudzbe } = kviz(t, 4), [, a, b] = ig;
+  for (const tezine of [undefined, [], 'teska', ['toString'], {}]) assert.match(s.primi(a, { tip: 'tema', tekst: 'Rim', tezine }), /težinu/);
+  s.primi(a, { tip: 'tema', tekst: 'Rim', tezine: ['teska', 'lagana', 'teska', 'x'] });
+  s.primi(b, { tip: 'tema', tekst: 'Film', tezine: ['teska'] });
+  assert.deepEqual(narudzbe.map((x) => x.tezine), [['lagana', 'teska'], ['teska']]);
+});

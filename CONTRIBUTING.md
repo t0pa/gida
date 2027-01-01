@@ -22,6 +22,7 @@ Pišemo ijekavicom i latinicom. Imamo dva paketa: **porodični** i **18+**, jer 
 - **Majstor i šegrt** (`majstor.js`): zadaci za crtanje
 - **Uljez** (`uljez.js`): riječi i tragovi
 - **Sklepaj ga** (`sklepaj.js`): teme za likove
+- **20 u 2** (`dvadeset.js`): opšte znanje, kad Claude ne može napisati pitanja
 - **Ko sam ja?** (`kosamja.js`): rezervni likovi, kad neko ne stigne smisliti svog
 
 Slanjem izmjene pristaješ da bude objavljena pod licencom [MIT](LICENSE).

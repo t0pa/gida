@@ -152,9 +152,18 @@ body[data-prikaz=galerija] .natpis { font-size: 2.6rem; } body[data-prikaz=galer
 .lobi { padding-top: 2.6rem; }
 .lobi .ulaz { margin-top: 0; } .lobi .ulaz .gida { width: 10rem; } .lobi .ulaz h1 { font-size: 7.5rem; } .lobi .ulaz p { white-space: nowrap; font-size: 1.6rem; margin-top: .5rem; }
 .lobi .karta { padding: .7rem 1.4rem; } .lobi .karta img { width: 11rem; height: 11rem; } .lobi .karta .kod { font-size: 3rem; } .lobi .karta .adresa { font-size: 1.4rem; }
-.mod.fajront { grid-column: 1 / 4; background: #7a1420; }
+.mod.fajront { background: #7a1420; } .mod.dvadeset { grid-column: 2 / 4; background: #0b5f78; }
 body[data-mod=fajront] :is(.milje, footer) { display: none; }
 body[data-mod=fajront] #kontrole { z-index: 3; }
 body[data-mod=fajront] .podnatpis { bottom: 6.5rem; }
 /* Zvuk čeka prvi klik, pa se dugme mora vidjeti. */
 nav button.upali { background: var(--senf); color: var(--tinta); }
+
+/* 20 u 2 */
+.brzo { font-family: "Sofia Sans", sans-serif; font-weight: 800; font-size: 5.6rem; line-height: 1.15; max-width: 88rem; min-height: 14rem; display: grid; place-content: center; }
+.niz { display: flex; gap: .7rem; justify-content: center; } .niz span { width: 2.6rem; height: 2.6rem; border-radius: 50%; border: .25rem solid #ffffff80; }
+.niz .da { background: #7ddc8f; border-color: #7ddc8f; } .niz .ne { background: #ff8a8a; border-color: #ff8a8a; border-radius: .3rem; }
+body:has(.odgovoreno) footer { display: none; } /* dvadeset pitanja treba cijeli ekran */
+.odgovoreno { columns: 2; column-gap: 4rem; width: 92rem; padding: 0; list-style: none; text-align: left; font-size: 1.5rem; line-height: 1.2; }
+.odgovoreno li { break-inside: avoid; display: grid; grid-template-columns: 2.2rem 1fr auto; gap: .6rem; padding: .45rem 0; } .odgovoreno strong { max-width: 15rem; text-align: right; }
+.odgovoreno li::before { font-weight: 800; } .odgovoreno .da::before { content: '✓'; color: #7ddc8f; } .odgovoreno .ne::before { content: '✗'; color: #ff8a8a; }

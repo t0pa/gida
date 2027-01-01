@@ -23,6 +23,9 @@ function odgovor(st, soba) {
     case 'garderoba': case 'uloga': case 'mojDan': return p.spreman ? undefined : { tip: 'spreman' };
     case 'meta': return p.izabran ? undefined : { tip: 'meta', za: p.lica[0].id };
     case 'pogodiRijec': return { tip: 'rijec', tekst: p.runda === 1 ? soba.stanje.rijeci[0][0] : 'pojma nemam' };
+    case 'upisiTemu': return { tip: 'tema', tekst: `Tema ${st.ja}`, tezine: ['lagana', 'teska'] };
+    case 'vodi': return p.spremno ? { tip: 'kreni', runda: p.runda } : undefined;
+    case 'ocijeni': return { tip: 'ocjena', redni: p.redni, tacno: p.broj % 3 > 0 };
     case 'smisli': return { tip: 'lik', tekst: `Lik za ${p.za}` };
     case 'pitaj': return p.redni === 0 ? { tip: 'dalje', redni: 0 } : undefined;
     case 'znam': return p.potvrda && p.redni > 0 ? { tip: 'pogodak', redni: p.redni } : undefined;
@@ -33,7 +36,7 @@ function odgovor(st, soba) {
 const citac = () => { let prikaz; return (m) => { const st = JSON.parse(m); if (st.tip === 'stanje') prikaz = st.prikaz ??= prikaz; return st; }; };
 const otvori = (port) => new Promise((ok, ne) => { const w = new WebSocket(`ws://localhost:${port}`); w.on('open', () => ok(w)); w.on('error', ne); });
 
-for (const n of [3, 4, 8, 15]) for (const mod of ['zacini', 'majstor', 'selo', 'sklepaj', 'sklepaj odozdo', 'uljez', 'kosamja', 'fajront', 'fajront uloge']) {
+for (const n of [3, 4, 8, 15]) for (const mod of ['zacini', 'majstor', 'selo', 'sklepaj', 'sklepaj odozdo', 'uljez', 'kosamja', 'fajront', 'fajront uloge', 'dvadeset']) {
   if (n < (MODOVI[mod.split(' ')[0]].najmanje ?? NAJMANJE) || (n === 4 && !mod.startsWith('fajront'))) continue;
   test(`${mod}: ${n} igrača do kraja`, { timeout: 20000 }, async (t) => {
     const srv = await pokreniServer({ port: 0 });

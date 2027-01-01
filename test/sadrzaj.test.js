@@ -17,6 +17,7 @@ test('rezervnih riječi ima za punu sobu', () => assert.ok(new Set(rezervneRijec
 test('sadržaj novih igara', async () => {
   const { rijeci } = await import('../server/sadrzaj/uljez.js');
   const { teme } = await import('../server/sadrzaj/sklepaj.js');
+  const { pitanja: opsta } = await import('../server/sadrzaj/dvadeset.js');
   const { likovi } = await import('../server/sadrzaj/kosamja.js');
   for (const paket of ['porodicno', 'odrasli']) {
     assert.equal(new Set(rijeci[paket].map((r) => r[0])).size, 40);
@@ -27,5 +28,7 @@ test('sadržaj novih igara', async () => {
     }
     assert.equal(new Set(teme[paket]).size, 12);
     assert.equal(new Set(likovi[paket]).size, 40);
+    assert.equal(new Set(opsta[paket].map((x) => x.pitanje)).size, 60);
+    assert.ok(opsta[paket].every((x) => x.pitanje.endsWith('?') && x.odgovor));
   }
 });

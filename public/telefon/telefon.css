@@ -63,3 +63,8 @@ main.crta { max-width: 760px; gap: 8px; padding: 8px 16px calc(10px + env(safe-a
 .crta .glavno { padding: 10px; min-height: 48px; }
 .autor { font-size: 20px; }
 dialog input[type=range] { width: 100%; height: 38px; padding: 0; border: 0; background: none; accent-color: var(--crvena); }
+
+/* 20 u 2: dugmad su uvijek na istom mjestu, da se ocjenjuje bez gledanja */
+.citaj { font-family: "Sofia Sans", sans-serif; font-weight: 800; min-height: 5.2em; } .zacin.tacan { font-size: 28px; font-weight: 800; } .ocjena { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; margin-top: auto; }
+.ocjena button { min-height: 130px; border-radius: 10px; font-size: 24px; font-weight: 800; color: var(--tinta); touch-action: manipulation; } .ocjena .da { background: #7ddc8f; } .ocjena .ne { background: #ff8a8a; }
+.tezine { grid-template-columns: repeat(3, 1fr); } .tezine label { padding: 14px 4px; } .tezine label:has(:checked) { background: var(--senf); color: var(--tinta); } .tezine label:has(:checked)::before { content: '✓'; } fieldset .tezine + p { margin-top: 8px; font-size: 16px; }

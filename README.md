@@ -37,12 +37,19 @@ Bez `pokreni.bat`: `npm install`, zatim `npm start`.
 | Majstor i šegrt | Jedan počne crtež i ode, drugi ga završi, a ne zna šta je. Ostali pogađaju. |
 | Selo priča | Sami pišete pitanja (ili ih daje Gida) i glasate ko bi to od vas uradio. Optuženi se brani, selo presuđuje. |
 | Fajront | Jedan od vas je đavo, jedan doktor, jedan policajac, a ostali su civili. Noću đavo ubija, doktor spašava, policajac provjerava. Danju pričate i glasate. Traži bar četiri igrača. |
+| 20 u 2 | Upišeš svoju temu i izabereš težinu (lagana, srednja, teška ili više njih), a Claude napiše 20 pitanja. Imaš dvije minute da odgoviš naglas, bez ponuđenih odgovora. Domaćin čita pitanja, vidi odgovor na telefonu i bira tačno ili netačno. |
 
 Paketi pitanja: **Porodični** i **18+**. Pitanja se ne ponavljaju dok ne potrošite cijeli paket ili ne ugasite igru.
 
 ## Probaj Fajront sam
 
 `npm install`, pa `node server/index.js --test fajront`. U pregledniku se otvori jedan igrač, a ostale igra računar. Isto radi za svaku igru, ali računar zna igrati samo Fajront.
+
+## Pitanja u igri 20 u 2
+
+Pitanja piše Claude, model Sonnet, preko programa [Claude Code](https://code.claude.com/docs) na računaru koji vodi igru. Ne treba ti API ključ: instaliraj Claude Code, pokreni `claude` jednom i prijavi se. Jedna tema je jedan kratak upit i troši se iz tvog Claude plana. Za ovu igru računaru treba internet, a teme koje igrači upišu šalju se Claudeu.
+
+Bez Claudea ili interneta igra i dalje radi, ali pita opšte znanje umjesto teme. Zašto pitanja nisu uspjela, piše u prozoru servera.
 
 ## Pripovjedač u Fajrontu
 

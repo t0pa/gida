@@ -1,7 +1,7 @@
 import { h, sat, cvaraka } from '/zajednicko/dom.js';
 import { veza } from '/zajednicko/veza.js';
 import { lik, gida, milje } from '/zajednicko/likovi.js';
-import { MODOVI, PAKETI, BESKRAJNE } from '/zajednicko/modovi.js';
+import { MODOVI, PAKETI, BESKRAJNE, opisTezina } from '/zajednicko/modovi.js';
 import { odigraj, figura } from '/zajednicko/crtez.js';
 import { fajront } from '/fajront/prikazi.js';
 import * as zvuk from '/zajednicko/zvuk.js';
@@ -72,6 +72,10 @@ const PRIKAZI = {
   glasanjeUljez: () => [h('h2', {}, 'Ko je uljez?'), h('p', {}, 'Glasajte na telefonu. Bez došaptavanja.')],
   zadnjaSansa: (p) => [h('div.optuzeni', {}, lice(p.uljez.izgled), p.uljez.ime), h('div.pecat', {}, p.uhvacen ? 'Uhvaćen uljez!' : 'Uljez se izvukao!'), h('h2.manji', {}, 'Zadnja šansa: koja je bila riječ?'), h('p', {}, 'Ako uljez pogodi, uzima sve bodove runde. Ne pomažite!')],
   uljezOtkriven: (p) => [h('div.optuzeni', {}, lice(p.uljez.izgled), p.uljez.ime), h('div.pecat', {}, p.pogodio ? 'Uljez uzima sve!' : p.uhvacen ? 'Uhvaćen uljez!' : 'Uljez se izvukao!'), h('h2.manji', {}, p.pokusaj && !p.pogodio ? `Riječ: ${p.rijec}. Uljez je rekao: ${p.pokusaj}` : `Riječ: ${p.rijec}`), h('div.glasovi', {}, p.glasovi.map((g) => h('span', {}, `${g.ime}: ${g.n}`)))],
+  teme: () => [h('h2', {}, 'Koja je tvoja tema?'), h('p', {}, 'Film, serija, sport, historija, geografija... Upišite na telefonu ono što najbolje znate.')],
+  najava: (p) => [h('div.optuzeni', {}, lice(p.izgled), p.ime), h('h2', {}, p.rezerva ? 'Opšte znanje' : p.tema), !p.rezerva && h('p', {}, `Izbor: ${opisTezina(p.tezine)}`), h('p', {}, p.rezerva ? 'Pitanja za temu nema, pa pitamo svašta. Domaćin pokreće sat.' : p.spremno ? 'Pitanja su spremna. Domaćin pokreće sat.' : 'Claude piše pitanja...')],
+  brzoPitanje: (p) => [h('p', {}, `${p.ime}, ${p.tema}: ${p.broj}. pitanje od ${p.od}`), h('h2.brzo', {}, p.pitanje), h('div.niz', { role: 'img', 'aria-label': `Tačno: ${p.tacno}` }, Array.from({ length: p.od }, (_, i) => h(`span${i < p.ocjene.length ? (p.ocjene[i] ? '.da' : '.ne') : ''}`)))],
+  brziRezultat: (p) => [h('h2', {}, `${p.ime}: ${p.tacno} od ${p.od}`), h('ol.odgovoreno', {}, p.pitanja.map((x) => h(`li${x.tacno ? '.da' : '.ne'}`, {}, h('span', {}, x.pitanje), h('strong', {}, x.odgovor))))],
   smisljanje: () => [h('h2', {}, 'Smislite lika za osobu na telefonu'), h('p', {}, 'Glumac, pjevač, junak iz crtanog, komšija. Neka ga svi znaju.')],
   celo: (p) => [h('div.celo', {}, lice(p.izgled), h('div.papiric', {}, '?')), h('h2', {}, `${p.ime} pita: ko sam ja?`), h('p', {}, `Odgovarajte samo sa da ili ne. Lika smislio igrač: ${p.autor}`)],
   celoOtkriveno: (p) => [h('div.celo', {}, lice(p.izgled), h('div.papiric', {}, p.pogodak ? p.lik : '?')), h('h2', {}, p.pogodak ? 'Pogodak!' : 'Još ne zna!'), h('p', {}, p.pogodak ? `Lika smislio igrač: ${p.autor}` : `${p.ime} se vraća na red kasnije.`)],

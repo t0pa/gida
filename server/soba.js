@@ -8,8 +8,9 @@ import sklepaj from './modovi/sklepaj.js';
 import uljez from './modovi/uljez.js';
 import kosamja from './modovi/kosamja.js';
 import fajront from './modovi/fajront.js';
+import dvadeset from './modovi/dvadeset.js';
 
-export const MODOVI = { sklepaj, uljez, kosamja, selo, zacini, majstor, fajront };
+export const MODOVI = { sklepaj, uljez, kosamja, selo, zacini, majstor, fajront, dvadeset };
 export const PAKETI = ['porodicno', 'odrasli'];
 export const NAJMANJE = 3; // igra može tražiti više, poljem `najmanje`
 export const NAJVISE = 15; // toliko ima i avatara u public/zajednicko/likovi.js
@@ -25,11 +26,12 @@ export function procitajSliku(tekst, najvise = 48000) {
 }
 
 export class Soba {
-  constructor({ naPromjenu = () => {}, naUlazak = () => {}, naModelGlasa = () => {}, rnd = Math.random } = {}) {
+  constructor({ naPromjenu = () => {}, naUlazak = () => {}, naModelGlasa = () => {}, pisiPitanja = null, rnd = Math.random } = {}) {
     this.kod = Array.from({ length: 4 }, () => SLOVA[randomInt(SLOVA.length)]).join('');
     this.naPromjenu = naPromjenu;
     this.naUlazak = naUlazak;
     this.naModelGlasa = naModelGlasa;
+    this.pisiPitanja = pisiPitanja; // (tema, paket, tezine, treba) => 20 pitanja; null kad nema ko da ih piše
     this.modelGlasa = null; // da li imena igrača govori model; null ako ga na računaru nema
     this.rnd = rnd;
     this.igraci = [];

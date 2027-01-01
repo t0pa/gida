@@ -11,6 +11,7 @@ Each file in `server/sadrzaj/` belongs to the game of the same name and exports 
 | `server/sadrzaj/majstor.js` | Four similar tasks. Any of them can be the one to draw, the others are decoys |
 | `server/sadrzaj/uljez.js` | The word, the hint for the intruder, and other names that also count as right |
 | `server/sadrzaj/sklepaj.js` | A topic for all figures of a round |
+| `server/sadrzaj/dvadeset.js` | A question of general knowledge with its only answer, used when there are no questions about the topic. Both packs use the same list |
 | `server/sadrzaj/kosamja.js` | A character everybody knows. Both packs use the same list |
 
 ## Writing

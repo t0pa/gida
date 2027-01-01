@@ -6,7 +6,12 @@ export const MODOVI = {
   majstor: { ime: 'Majstor i šegrt', kratko: 'Jedan počne crtež, drugi ga završi', koraci: ['Majstor crta zadatak i odlazi na drugi posao.', 'Šegrt dovršava crtež, a ne zna šta je.', 'Svi osim majstora pogađaju šta je to trebalo biti.'], napomena: 'Svako je jednom majstor i jednom šegrt. Bez slova i brojeva na crtežu.' },
   selo: { ime: 'Selo priča', kratko: 'Glasaj ko bi to od vas uradio', koraci: ['Napiši svoja pitanja „Ko bi...“ ili ih prepusti Gidi. Pa glasajte za krivca.', 'Optuženi piše odbranu u jednoj rečenici.', 'Selo presuđuje: slobodan ili kriv.'], napomena: 'Oslobođen optuženi dobija 300. Ako je kriv, po 100 dobija svako ko ga je prijavio.' },
   fajront: { ime: 'Fajront', kratko: 'Jedan od vas je đavo', koraci: ['Svako dobija tajnu ulogu: đavo, doktor, policajac ili civil.', 'Noću svi biraju na telefonu. Đavo ubija, doktor spašava, a policajac saznaje da li je neko đavo.', 'Danju pričate i glasate. Ko sam ima najviše glasova, ne dočeka veče.'], napomena: 'Ekipa pobjeđuje kad đavo umre. Đavo pobjeđuje kad ostane sa samo još jednim živim.' },
+  dvadeset: { ime: '20 u 2', kratko: '20 pitanja za dvije minute', koraci: ['Upiši temu koju dobro znaš i izaberi težinu: lagana, srednja, teška ili više njih. Claude napiše 20 pitanja.', 'Kad si na redu, domaćin čita pitanja, a ti odgovaraš naglas. Imaš dvije minute za svih 20.', 'Domaćin na telefonu vidi odgovor i bira tačno ili netačno.'], napomena: 'Tačan odgovor nosi bod. Ne znaš? Reci „dalje“. Domaćin vodi kviz i ne takmiči se.' },
 };
 /** Igre bez broja rundi: domaćin ih završava, a bodovi ostaju. */
 export const BESKRAJNE = ['kosamja'];
+/** Težine pitanja u „20 u 2“, od najlakše. */
+export const TEZINE = { lagana: 'Lagana', srednja: 'Srednja', teska: 'Teška' };
+/** ['srednja', 'teska'] => „srednja i teška pitanja“ */
+export const opisTezina = (tezine) => `${new Intl.ListFormat('bs').format(tezine.map((t) => TEZINE[t].toLocaleLowerCase('bs')))} pitanja`;
 export const PAKETI = { porodicno: 'Porodični', odrasli: '18+' };
